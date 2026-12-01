@@ -1,0 +1,161 @@
+Guild	Player	Job	Kill	Assist	Player Damage	Building Damage	Heal	Endure	Deaths	Revive	Monster	Flag Repair	Boss Kill	Boss Damage
+ThugLife	Zephyrus	Clown	10	90	2284895	0	0	3988643	4	1	2	0	0	4219655
+ThugLife	Gotika	Clown	3	32	615160	0	0	1595196	1	2	0	1	0	299583
+ThugLife	TankNaJa	Paladin	1	37	2409285	0	215252	7149197	9	0	0	1	0	0
+ThugLife	LilyBelle	Creator	11	71	3355113	0	2280	15869171	2	0	2	0	0	29034171
+ThugLife	ต้าวเกมหมาxSPM	Creator	16	64	3739651	0	0	7495849	5	0	2	0	0	0
+ThugLife	RedPaladin	Paladin	7	105	3193085	0	229657	7664752	10	0	1	0	0	0
+ThugLife	flippyz	High Priest	0	61	263773	0	3891880	3102048	4	6	0	1	0	0
+ThugLife	Gluttony	High Priest	0	38	185199	0	3255564	2685655	2	6	1	0	0	34179225
+ThugLife	VACCINEGIRL	High Wizard	0	87	579014	0	0	3104879	2	0	4	0	0	163990
+ThugLife	พบพร	Paladin	1	4	150757	0	0	477702	0	0	12	7	0	0
+ThugLife	Tohand	Assassin Cross	13	29	1256610	0	0	1939192	2	0	5	0	1	26659219
+ThugLife	メPORTGASz	Assassin Cross	8	104	1917342	0	0	2277432	1	0	6	0	0	0
+ThugLife	Suwenity	Paladin	6	80	1578933	0	94589	7839447	16	0	0	0	0	0
+ThugLife	HiJinTa	Lord Knight	0	10	88736	0	0	1418759	6	0	11	0	1	69965915
+ThugLife	ต้าวอบเชย	High Wizard	1	125	1091176	0	0	2495688	3	0	0	0	0	685255
+ThugLife	Belinda	High Priest	1	49	168231	0	3501239	2690001	2	20	0	0	0	0
+ThugLife	มงคลไง	Creator	2	10	558816	0	0	4789630	3	0	0	3	0	0
+ThugLife	BlackSperM	Assassin Cross	40	89	11639946	0	0	5135308	8	0	0	0	0	0
+ThugLife	MAD	Scholar	0	0	0	0	0	0	0	0	0	0	0	0
+ThugLife	ระมิด	Clown	1	68	272926	0	593843	3707421	1	3	0	0	0	0
+ThugLife	メSHAMILLAz	Scholar	42	192	10920065	0	0	3794685	3	0	2	0	0	1019111
+ThugLife	JokeRz	Champion	14	103	5001255	0	3234	2670027	2	0	0	0	0	7606394
+ThugLife	Naminah	Creator	10	87	4092458	0	0	13442796	8	0	0	0	0	0
+ThugLife	มิจฉาชีพ	Clown	2	30	543593	0	162981	2267127	4	1	0	0	0	0
+ThugLife	LastOne	Paladin	1	54	1065917	0	67164	6355794	11	0	0	0	0	0
+ThugLife	ยำปลๅกระป๋อง	Scholar	6	82	2481964	0	0	3092743	4	0	10	0	1	37423218
+ThugLife	hadesiaseヅ	High Wizard	3	122	1234219	0	1955	3534232	7	0	0	0	0	0
+ThugLife	Zolam	Paladin	1	90	2162560	0	133836	4980821	3	0	0	0	0	0
+ThugLife	olLoveSicklo	High Wizard	3	67	1737247	0	0	2362831	3	0	2	0	0	0
+ThugLife	Grandy	Alithea	18	140	10281532	0	0	2629419	3	0	0	0	0	0
+ThugLife	น้ำแข็งแห้ง	Stalker	35	64	11392939	0	0	3666367	3	0	5	0	0	0
+ThugLife	UncleMega	High Priest	1	26	179543	0	2221492	1564580	1	2	0	0	0	0
+ThugLife	_-_มะเกลือ-_-	Alithea	32	133	11635549	0	810	2839337	5	0	0	0	0	0
+ThugLife	Orical	High Priest	0	26	73918	0	1199263	1504115	2	2	0	0	0	0
+ThugLife	oKAPPAo	Assassin Cross	44	68	11713446	0	0	4997461	6	0	2	0	0	0
+ThugLife	วชิราลงแดง	High Wizard	5	165	2056033	0	0	3676710	7	0	13	1	0	0
+ThugLife	ดุ๊กดิ๊ก	Stalker	14	77	3087266	0	0	2137450	1	0	8	0	0	0
+ThugLife	LordBoyar	High Wizard	1	88	755396	0	0	2308093	0	0	0	0	0	0
+ThugLife	Vincenz`	Clown	2	90	524219	0	207245	4163034	2	2	0	0	0	0
+ThugLife	Ninnin	High Priest	1	18	111713	0	1848124	2542292	2	10	0	0	0	0
+ThugLife	Arcady	Champion	7	68	1547861	0	0	3093469	5	0	0	0	0	0
+ThugLife	JinMing	Assassin Cross	31	50	7522084	0	0	3505911	4	0	0	0	0	0
+ThugLife	Diagond	Scholar	26	84	6304651	0	0	2594930	4	0	3	0	0	0
+ThugLife	VACCINEMAN	Night Watch	9	79	1839655	0	50582	2301103	2	0	0	0	0	0
+ThugLife	GoldRangerTH	Gypsy	0	1	503	0	0	456660	0	0	0	0	0	0
+ThugLife	Hinutty	Alithea	7	42	5045625	0	0	2143801	7	0	0	0	0	0
+ThugLife	Gงัดแงะ	Clown	0	82	38509	0	608849	2085351	2	3	0	0	0	0
+ThugLife	-K-K-K-	Creator	44	134	14193510	0	0	10591765	8	0	0	0	0	0
+ThugLife	TheBoze	Assassin Cross	40	99	8194944	0	0	5399162	3	0	0	0	0	0
+ThugLife	Hiball	Scholar	6	37	1858619	0	0	1645234	4	0	0	0	0	0
+ThugLife	Xมอ	High Priest	1	91	411842	0	2460884	2404468	0	12	0	0	0	0
+ThugLife	Narina	Gypsy	0	33	28162	0	163799	6350029	12	3	0	0	0	0
+ThugLife	ยาย่าย๊า	Scholar	8	88	3393509	0	0	2790089	1	0	0	0	0	0
+ThugLife	メLiiztlEz	Creator	8	82	2404084	0	2257	6824536	2	0	2	0	0	0
+ThugLife	กระตุ๋ย	Scholar	31	130	7977764	0	0	3340331	6	0	0	0	0	0
+ThugLife	Elfaria๊้	High Wizard	3	215	2461155	0	0	3710214	5	0	0	0	0	0
+ThugLife	PizzaaZz	Clown	4	20	1289446	0	3331	2071008	6	5	0	0	0	0
+ThugLife	xอยชักตีน	Creator	8	64	2127143	0	0	13622998	4	0	0	0	0	0
+ThugLife	เสธ	Assassin Cross	15	39	4129209	0	0	3261729	10	0	0	0	0	0
+ThugLife	แกงหอยแครง	Scholar	23	48	6354521	0	0	2354322	0	0	12	0	0	0
+ThugLife	โอโณชะยามะ,	High Priest	0	40	206593	0	2506926	2255858	1	14	0	0	0	0
+ThugLife	Rika`	Gypsy	2	71	247198	0	1446826	3627518	2	6	0	0	0	0
+ThugLife	ไอ้สอง	Paladin	5	31	1964251	0	179652	4027523	4	0	6	1	0	0
+ThugLife	Alexander	Creator	11	76	2390221	0	0	17529328	8	0	0	0	0	0
+ThugLife	kanompxng	Scholar	19	66	6942494	0	0	3394797	4	0	0	0	0	0
+ThugLife	salvaDor-Qrit	Clown	3	18	491774	0	0	1568876	5	0	0	1	0	0
+ThugLife	WhiteRangerTH	High Priest	0	15	23361	0	1640105	2176741	3	2	0	0	0	0
+ThugLife	TENx	High Priest	0	23	123404	0	3697971	2572900	4	9	0	0	0	0
+ThugLife	メWikingz	Clown	0	69	86754	0	806511	2544975	1	1	1	0	0	2165565
+ThugLife	มานีตีหม้อ	High Priest	0	41	0	0	5259576	2692462	0	9	0	0	0	0
+ThugLife	Miooo	Stalker	13	57	2390394	0	0	2743870	2	0	4	0	0	0
+ThugLife	LIWLEE	High Priest	0	0	0	0	0	0	0	0	0	0	0	0
+ThugLife	pErCz-	High Priest	1	55	321450	0	2680421	1422207	1	5	2	0	0	304197
+ThugLife	メNEFERTITIz	High Priest	0	48	168564	0	2776437	2246442	1	7	0	0	0	0
+ThugLife	IceSoulsayz	Alithea	76	146	26690033	0	933	3890550	4	0	0	0	0	0
+ThugLife	ขนมไnย	High Priest	0	143	637497	0	5760304	3298971	1	8	0	0	0	0
+ThugLife	uOuน้Oย	Paladin	1	35	722719	0	119011	2866089	1	0	0	3	0	0
+ThugLife	DoubleU	High Priest	0	69	142302	0	2339051	2120739	1	13	0	0	0	0
+ThugLife	Basara	Creator	8	95	2553205	0	0	5641324	2	0	0	0	0	0
+ThugLife	DevinStone	High Priest	0	31	57311	0	4347986	4149908	2	3	0	0	0	0
+ThugLife	Gottyn	Scholar	49	100	13697031	0	0	3359179	3	0	0	0	0	0
+Onyx	xDanTe	Scholar	3	46	3455548	0	0	3771023	5	0	4	1	0	0
+Onyx	ซา	Sniper	5	60	3584827	0	0	4212970	11	0	0	0	0	4395644
+Onyx	MrDonut	Champion	16	42	7744969	0	0	3384326	4	0	1	0	0	0
+Onyx	IMDnow	Clown	0	22	15876	0	236790	4283519	4	1	0	0	0	0
+Onyx	I_หมีหัวโต	Night Watch	2	26	991309	0	0	4865394	12	0	3	0	0	0
+Onyx	XsaroZ	Night Watch	14	65	7009135	0	0	5378675	10	0	4	0	0	0
+Onyx	ขนมปังบูด	Gypsy	3	44	954286	0	0	6177865	12	2	0	0	0	0
+Onyx	หมวย	Clown	0	9	13085	0	929965	3885661	11	5	0	0	0	0
+Onyx	อุ๋มอิ๋ม	High Priest	0	11	54723	0	2575641	3357072	2	15	0	0	0	0
+Onyx	KJKJKJ_j	Lord Knight	0	32	763679	0	40072	7061799	19	0	0	0	0	0
+Onyx	tobii6666	Clown	6	52	1955700	0	0	5776842	11	4	0	0	0	0
+Onyx	รามยอน	High Priest	0	19	128001	0	3488886	4746234	5	7	0	0	0	0
+Onyx	คุณเด่น	Assassin Cross	2	39	830270	0	0	5240089	12	0	0	0	0	0
+Onyx	ยืนบัฟโง่ๆก็พอ	Clown	1	12	1024268	0	520966	5019350	11	1	0	0	0	0
+Onyx	AHMAD_KELUBI	High Priest	0	22	171709	0	727240	3117070	5	5	0	0	0	0
+Onyx	3บาn5สิU	Sniper	1	19	420983	0	1206373	5508820	12	0	0	0	0	0
+Onyx	MeowMafia:P	Scholar	4	46	2397075	0	0	3886124	9	0	0	1	0	8146389
+Onyx	Lulecia	High Priest	1	44	305616	0	4240354	6299268	13	13	0	0	0	215986
+Onyx	KORKONGz	Creator	2	27	1041812	0	0	23100159	6	0	0	0	0	0
+Onyx	Teletopbies	Sniper	22	51	6600297	0	0	6465281	19	0	0	0	0	0
+Onyx	Asca	Stalker	7	29	3148446	0	0	5891167	18	0	1	2	0	0
+Onyx	MiniMal'xZ	Creator	6	62	3071849	0	0	16766904	18	0	0	0	0	0
+Onyx	Desiny	Clown	5	64	1481601	0	69252	5619295	10	3	0	0	0	4010367
+Onyx	GeeDuHorng	Lord Knight	0	62	412604	0	1036	5620627	16	0	0	0	0	0
+Onyx	อัคคัญญ์	High Priest	1	36	205194	0	1906041	4705964	6	7	0	0	0	0
+Onyx	อวยนก彡	Alithea	5	56	1912905	0	0	4250355	11	0	6	0	0	0
+Onyx	VicToRiaiiiz	Creator	0	9	318031	0	0	17344971	15	0	0	0	0	0
+Onyx	หนุ่มกรรไกร彡	Paladin	1	21	612768	0	184664	6669340	19	0	1	0	0	0
+Onyx	เต๋าถมทราย彡	Clown	0	26	163733	0	0	4191269	12	4	0	0	0	0
+Onyx	Moon0i	Scholar	6	8	2091027	0	0	3463065	6	0	0	0	0	0
+Onyx	Maki猫	High Priest	0	15	163226	0	1438859	3730039	6	14	0	0	0	0
+Onyx	Glacier	Scholar	12	76	5388490	0	0	4770309	8	0	4	0	0	0
+Onyx	จ๋องแจ๋ง	High Priest	0	22	214658	0	1227765	3975226	8	10	0	0	0	0
+Onyx	Bug_Oza	High Priest	0	40	439375	0	3509909	6809019	7	16	0	0	0	0
+Onyx	RECCAシ	High Wizard	3	44	378709	0	0	6283001	20	0	0	0	0	0
+Onyx	SeventyThree	Clown	3	30	1830573	0	0	3330316	6	0	0	0	0	0
+Onyx	LheeHere	Scholar	0	0	0	0	0	0	0	0	0	0	0	0
+Onyx	เห็บหมาRanger	Stalker	5	74	3276046	0	0	4129370	8	0	0	0	0	5859247
+Onyx	ยิJหมๅ	Clown	7	54	1241021	0	0	4669671	8	0	2	0	0	2801977
+Onyx	Nookerr	High Priest	0	14	101699	0	2816425	4133239	9	7	0	0	0	0
+Onyx	AZAXEL	Champion	7	49	2831456	0	0	4352006	8	0	0	0	0	0
+Onyx	บBoat	Scholar	2	38	3395980	0	0	4331189	10	0	0	0	0	0
+Onyx	XeN!	Clown	0	8	15756	0	366333	4509669	12	0	0	0	0	0
+Onyx	ไตตั้นตัวตึง	Assassin Cross	14	51	6473378	0	0	5567097	5	0	0	0	0	0
+Onyx	Shoyu	Scholar	3	48	1377088	0	0	3240864	3	0	6	2	0	0
+Onyx	BenniE	Clown	0	30	835855	0	0	4500406	10	2	6	0	0	0
+Onyx	DiaI3lo	High Priest	1	35	517654	0	3085729	4915952	6	12	0	1	0	0
+Onyx	BLACKASS	Sniper	10	38	4755688	0	0	5908509	18	0	3	0	0	0
+Onyx	No[name]	High Priest	0	32	71721	0	4491540	4956292	6	15	0	0	0	0
+Onyx	ลำเคน	Paladin	0	13	319842	0	143419	5196687	13	0	0	2	0	0
+Onyx	Ezboi	Scholar	13	36	10078660	0	0	5829106	12	0	0	0	1	29414282
+Onyx	MrMeow	Whitesmith	2	7	224229	0	0	3498796	12	0	6	2	0	1781870
+Onyx	ミFiwRious彡	Clown	3	50	773543	0	200854	6078089	9	6	1	1	0	0
+Onyx	tap妖魔	Clown	1	10	1129416	0	0	5138189	6	2	0	0	0	0
+Onyx	พรีสแสตนอัพ	Whitesmith	0	38	219194	0	3130736	5239086	5	15	0	0	0	0
+Onyx	BewZadis	Creator	5	48	2374989	0	0	5041234	12	3	0	0	0	2803420
+Onyx	CRYSTALST	Stalker	10	45	4075239	0	0	5042714	13	0	3	0	0	0
+Onyx	ลุกแล้ววูบ	Stalker	6	34	2545678	0	0	4767673	14	0	0	0	0	0
+Onyx	-BumbleBee-	High Priest	0	8	30372	0	1952238	3403714	8	5	0	0	0	0
+Onyx	ลิ้นจี่หน้าหอ	Scholar	17	55	8995498	0	0	6132184	12	0	3	3	0	0
+Onyx	ท้ายกสิกร	Sniper	8	69	5069413	0	0	5148767	15	0	0	0	0	0
+Onyx	?ก็กู?	Assassin Cross	2	9	1156354	0	0	3586586	6	0	1	1	0	0
+Onyx	`STELLA	Lord Knight	0	30	130975	0	145820	9244052	23	0	0	0	0	0
+Onyx	ปะปากาโย	High Priest	0	41	182109	0	1946836	3558497	8	11	0	1	0	0
+Onyx	zroki	Assassin Cross	11	36	3952644	0	0	5119262	12	0	0	1	0	0
+Onyx	ดอรวยหมดใจ	High Priest	0	54	501786	0	3166256	5551571	5	24	0	0	0	0
+Onyx	โมโมเอะอิเดสกะ	Scholar	5	44	2378680	0	0	5193684	13	0	0	0	0	0
+Onyx	｀JIN・	Assassin Cross	7	60	5531716	0	0	5728702	11	0	0	0	0	0
+Onyx	อวยพระ彡	High Priest	0	12	605472	0	3832982	5821428	12	13	0	0	0	0
+Onyx	SuKiYaki	Creator	6	54	3752212	0	0	19761251	14	0	1	0	0	4501594
+Onyx	Z_Ibrahimovic	Paladin	1	33	1906092	0	133531	7190104	15	0	0	0	0	0
+Onyx	ToyStory	Creator	2	36	1110827	0	858	20171867	17	0	0	0	0	0
+Onyx	-ขนมปังปิ้ง-	High Priest	0	2	0	0	2181013	3928656	6	28	0	0	0	0
+Onyx	SituP猫猫	Creator	4	38	1916777	0	0	15419513	15	0	3	0	0	1660940
+Onyx	xEREBUS	Clown	3	49	934723	0	0	4965745	14	0	0	0	0	0
+Onyx	PapZaDis	Scholar	4	49	2052780	0	0	3719487	7	0	0	0	0	0
+Onyx	LEVI・	High Priest	0	21	102028	0	1622118	4038691	7	7	0	0	0	0
+Onyx	Naaanii	Sniper	3	44	1225791	0	0	3301265	10	0	0	0	0	0
+Onyx	Maestro	Whitesmith	0	6	23472	0	0	2419757	7	0	0	0	0	0
