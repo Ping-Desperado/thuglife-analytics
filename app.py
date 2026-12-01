@@ -51,6 +51,34 @@ elif page=='Comparison':
  if not selected: st.info('Select two or more characters to compare.'); st.stop()
  a=pool[pool.Character.isin(selected)]; mode=st.radio('Values',['Average','Total'],horizontal=True); g=a.groupby('Character'); q=g[M].mean() if mode=='Average' else g[M].sum(min_count=1); q=q.reindex(selected)
  m=st.selectbox('Statistic',M); b=q[m].dropna().sort_values(ascending=m=='Deaths'); f=go.Figure(go.Bar(x=b.values,y=b.index,orientation='h',marker_color=[COLORS[selected.index(n)%len(COLORS)] for n in b.index],text=[f'{v:,.1f}' for v in b.values],textposition='auto')); f.update_yaxes(autorange='reversed',categoryorder='array',categoryarray=b.index.tolist()); chart(f,max(300,45*len(b)+90))
+ st.subheader('Player Power Comparison')
+ power_mode=st.radio('Power benchmark',['Overall Power','Class Power'],horizontal=True)
+ axes=st.multiselect('Power attributes',M,default=M[:8],key='power_axes')
+ reference=D[D.Match.isin(matches) & D.Active].copy()
+ if field!='All': reference=reference[reference.Field.eq(field)]
+ reference['Character']=reference.Player+' · '+reference.Job+' · '+reference.Guild
+ rg=reference.groupby(['Character','Job'])[M]
+ ref=rg.mean() if mode=='Average' else rg.sum(min_count=1)
+ ref=ref.reset_index()
+ if len(axes)<3: st.info('Select at least three power attributes.')
+ else:
+  radar=go.Figure()
+  labels=['Survival (low deaths)' if k=='Deaths' else k for k in axes]
+  for i,n in enumerate(selected):
+   job=a.loc[a.Character.eq(n),'Job'].iloc[0]
+   base=ref if power_mode=='Overall Power' else ref[ref.Job.eq(job)]
+   scores=[]; raw=[]
+   for k in axes:
+    v=q.loc[n,k]; vals=base[k].dropna(); raw.append(v)
+    if pd.isna(v) or vals.empty: score=None
+    elif k=='Deaths': score=100*((vals>v).sum()+.5*(vals==v).sum())/len(vals)
+    elif v==0: score=0
+    else: score=100*((vals<v).sum()+.5*(vals==v).sum())/len(vals)
+    scores.append(score)
+   radar.add_trace(go.Scatterpolar(r=scores+scores[:1],theta=labels+labels[:1],customdata=raw+raw[:1],name=n,fill='toself',opacity=.8,line=dict(color=COLORS[i%len(COLORS)],width=2),hovertemplate='%{theta}<br>Power: %{r:.1f}/100<br>Actual: %{customdata:,.2f}<extra>%{fullData.name}</extra>',connectgaps=False))
+  radar.update_layout(polar=dict(bgcolor='#172333',radialaxis=dict(range=[0,100],tickvals=[20,40,60,80,100],gridcolor='#39485A'),angularaxis=dict(gridcolor='#39485A')),showlegend=True)
+  chart(radar,540)
+  st.caption('Power is a relative percentile (0–100), not in-game combat power. Benchmark: all active characters in the selected fields and matches, or each character’s own class. Zero positive metrics score zero; deaths are reversed. Missing values are excluded. Class Power measures relative class standing, not absolute cross-class strength.')
  st.subheader('All statistics'); st.dataframe(q.T.style.format('{:,.2f}',na_rep='—'),use_container_width=True); st.caption('Average per active battlefield appearance; total sums selected appearances. Cross-class values are not an overall skill score.')
  st.subheader('Match history'); h=a.groupby(['Match','Match label','Character'])[m].agg('mean' if mode=='Average' else lambda x:x.sum(min_count=1)).reset_index(); chart(px.line(h,x='Match label',y=m,color='Character',markers=True,category_orders={'Match label':O},color_discrete_sequence=COLORS)); st.dataframe(g.size().rename('Active appearances'),use_container_width=True)
 
