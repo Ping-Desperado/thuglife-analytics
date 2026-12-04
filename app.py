@@ -1819,25 +1819,12 @@ elif page == 'My Profile' and member:
     start,end=analysis_period('member_profile')
     role_analysis(member['id'],start,end)
 elif page == 'Role Management' and admin:
-    st.dataframe([{tr('Role'):role_label(r)} for r in roles],hide_index=True,use_container_width=True)
-    target=st.selectbox(tr('Role'),['']+roles,format_func=lambda r:role_label(r) if r else tr('Add role'))
-    meta=role_meta.get(target,{})
-    with st.form('role_editor'):
-        english=st.text_input(tr('English name'),value=meta.get('en',target)).strip()
-        thai=st.text_input(tr('Thai name'),value=meta.get('th',TH.get(target,''))).strip()
-        role_name=target or english
-        if target: st.caption(tr('Role Code')+': '+target)
-        go=st.form_submit_button(tr('Save roles'))
-    if go:
-        if not english or not thai:
-            st.error(tr('Both language names are required'))
-        elif len(english)>60 or len(thai)>60 or any(r!=target and (english.casefold()==role_meta.get(r,{}).get('en',r).casefold() or thai.casefold()==(role_meta.get(r,{}).get('th') or TH.get(r,r)).casefold()) for r in roles):
-            st.error(tr('Invalid or duplicate role'))
-        else:
-            if not target: put('custom_roles',get('custom_roles',[])+[role_name])
-            role_meta[role_name]=dict(en=english,th=thai); put('role_meta',role_meta); st.rerun()
+    TH.update({'Select role to edit weights':'เลือกบทบาทเพื่อแก้ไขน้ำหนัก','Edit weights below and save when the total is 100%.':'แก้ไขน้ำหนักด้านล่าง แล้วบันทึกเมื่อผลรวมเท่ากับ 100%','Manage role names':'จัดการชื่อบทบาท'})
+    st.divider()
+    st.subheader(tr('Performance Metrics'))
+    target=st.selectbox(tr('Select role to edit weights'),roles,format_func=role_label,key='weight_role_selector') if roles else None
     if target:
-        st.subheader(tr('Performance Metrics'))
+        st.caption(tr('Edit weights below and save when the total is 100%.'))
         defaults={k:{'weight':v*100,'lower':k=='Deaths'} for k,v in DEFAULT_POWER_WEIGHTS.get(target,{}).items()}
         initial=get('power_weights',{}).get(target,defaults)
         if st.session_state.pop('weight_saved',None)==target:
@@ -1870,6 +1857,25 @@ elif page == 'Role Management' and admin:
             else:
                 st.session_state['weight_saved']=target
                 st.rerun()
+    st.divider()
+    st.subheader(tr('Manage role names'))
+    st.dataframe([{tr('Role'):role_label(r)} for r in roles],hide_index=True,use_container_width=True)
+    target=st.selectbox(tr('Role'),['']+roles,format_func=lambda r:role_label(r) if r else tr('Add role'))
+    meta=role_meta.get(target,{})
+    with st.form('role_editor'):
+        english=st.text_input(tr('English name'),value=meta.get('en',target)).strip()
+        thai=st.text_input(tr('Thai name'),value=meta.get('th',TH.get(target,''))).strip()
+        role_name=target or english
+        if target: st.caption(tr('Role Code')+': '+target)
+        go=st.form_submit_button(tr('Save roles'))
+    if go:
+        if not english or not thai:
+            st.error(tr('Both language names are required'))
+        elif len(english)>60 or len(thai)>60 or any(r!=target and (english.casefold()==role_meta.get(r,{}).get('en',r).casefold() or thai.casefold()==(role_meta.get(r,{}).get('th') or TH.get(r,r)).casefold()) for r in roles):
+            st.error(tr('Invalid or duplicate role'))
+        else:
+            if not target: put('custom_roles',get('custom_roles',[])+[role_name])
+            role_meta[role_name]=dict(en=english,th=thai); put('role_meta',role_meta); st.rerun()
 elif page == 'Admin Management' and admin:
     rows = db.execute('SELECT username,super_admin FROM admin_accounts ORDER BY super_admin DESC,username').fetchall()
     st.dataframe([{tr('Username'):u,tr('Role'):tr('Super Admin' if owner else 'Admin'),tr('Status'):tr('Protected account' if owner else 'Active')} for u,owner in rows], use_container_width=True, hide_index=True)
