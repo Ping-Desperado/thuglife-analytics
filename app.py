@@ -1161,11 +1161,58 @@ elif page in ('Overview','Player Comparison'):
             for job,n in counts.items():
                 markup(f'<div style="display:grid;grid-template-columns:125px 1fr 32px;align-items:center;gap:12px;margin:9px 0;font-size:14px"><span>{escape(job)}</span><div style="height:13px;background:#8882;border-radius:4px"><div style="background:{JOB_STYLE[job][1]};width:{n/maximum*100}%;height:13px;border-radius:4px"></div></div><span style="text-align:right">{n}</span></div>')
             st.divider(); st.write(f'Total Active Members: **{len(active)}**')
+        # Role rankings share the dashboard's confirmed-match date and field filters.
+        TH.update({'Role Top Performers':'ผู้เล่นโดดเด่นตามบทบาท', 'Role Player Ranking':'อันดับผู้เล่นตามบทบาท', 'Role ranking description':'วิเคราะห์จากสถิติการแข่งขันที่ยืนยันแล้วในช่วงวันที่และสนามที่เลือก', 'Role ranking empty':'ไม่มีข้อมูลเพียงพอสำหรับจัดอันดับบทบาท', 'Rank':'อันดับ', 'Character':'ตัวละคร', 'Class':'อาชีพ', 'Role':'บทบาท', 'Power / 20':'คะแนน / 20', 'Select role':'เลือกบทบาท', 'No player statistics':'ไม่มีสถิติผู้เล่น'})
+        weight_config=get('power_weights',{})
+        valid_roles=[]
+        for role in roles:
+            settings=weight_config.get(role,{k:{'weight':v*100,'lower':False} for k,v in DEFAULT_POWER_WEIGHTS.get(role,{}).items()})
+            if settings and abs(sum(o.get('weight',0) for o in settings.values())-100)<1e-6 and all(k in METRICS and o.get('weight',0)>=0 for k,o in settings.items()):
+                valid_roles.append(role)
+        selected_field=None if field=='All Fields' else field
+        ranked_by_role={r:[] for r in valid_roles}
+        played_ids={r['member'] for r in rows}
+        for m in M:
+            if m['id'] not in played_ids: continue
+            scores=role_scores(m['id'],selected_field,power)
+            for r in valid_roles:
+                if r in scores:
+                    ranked_by_role[r].append((m,scores[r]))
+        for ranking_rows in ranked_by_role.values():
+            ranking_rows.sort(key=lambda item:(-item[1],item[0]['name'].casefold(),str(item[0]['id'])))
         with st.container(border=True):
-            c,d=st.columns([2,1]); c.subheader(tr('Player Ranking')); metric=d.selectbox(tr('Ranking metric'),METRICS,key='dash_rank',label_visibility='collapsed')
+            st.subheader(tr('Role Top Performers'))
+            st.caption(tr('Role ranking description'))
+            TH.update({'Rank 1':'อันดับ 1','No ranked player':'ยังไม่มีผู้เล่นที่ได้รับการจัดอันดับ'})
+            for r in valid_roles:
+                label=escape(str(role_label(r)))
+                en=escape(str(role_meta.get(r,{}).get('en') or r))
+                subtitle=f'<div style="opacity:.72;font-size:14px;margin-top:3px">{en}</div>' if label!=en else ''
+                if ranked_by_role[r]:
+                    m,score=ranked_by_role[r][0]
+                    width=max(0,min(100,float(score)*5))
+                    name=escape(str(m['name']))
+                    job=escape(str(m.get('job','')))
+                    detail=f'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px"><span style="font-weight:650"><span style="color:#D4AF37">&#127942;</span> {name} <small style="opacity:.7;font-weight:400">{job}</small></span><span style="opacity:.8;font-size:14px">{escape(tr("Rank 1"))}</span></div><div style="height:8px;background:#8883;border-radius:8px;margin-top:10px;overflow:hidden"><div style="height:100%;width:{width:.2f}%;background:#C3AB7C;border-radius:8px"></div></div>'
+                    value=f'{score:.1f} / 20'
+                else:
+                    value='— / 20'
+                    detail=f'<div style="opacity:.7;margin-top:12px">{escape(tr("No ranked player"))}</div>'
+                markup(f'<div style="border:1px solid #8885;border-radius:10px;padding:16px;margin:0 0 12px;background:#8881"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div style="min-width:0;overflow-wrap:anywhere"><div style="font-size:18px;font-weight:650">{label}</div>{subtitle}</div><div style="color:#D4AF37;font-size:18px;font-weight:650;white-space:nowrap">{value}</div></div>{detail}</div>')
+            if not valid_roles: st.info(tr('Role ranking empty'))
+        with st.container(border=True):
+            c,d=st.columns([2,1]); c.subheader(tr('Role Player Ranking'))
+            if valid_roles:
+                selected_role=d.selectbox(tr('Select role'),valid_roles,format_func=role_label,key='dash_role_rank',label_visibility='collapsed')
+                ranked=ranked_by_role[selected_role][:5]
+                if ranked: st.dataframe([{tr('Rank'):i+1,tr('Character'):m['name'],tr('Class'):m.get('job',''),tr('Power / 20'):round(score,2)} for i,(m,score) in enumerate(ranked)],hide_index=True,use_container_width=True)
+                else: st.info(tr('Role ranking empty'))
+            else: st.info(tr('Role ranking empty'))
+        with st.container(border=True):
+            c,d=st.columns([2,1]); c.subheader(tr('Player Ranking')); metric=d.selectbox(tr('Ranking metric'),METRICS,format_func=tr,key='dash_rank',label_visibility='collapsed')
             ranking=[{'Character':m['name'],'Class':m.get('job'),metric:totals([r for r in rows if r['member']==m['id']]).get(metric)} for m in M]; ranking=sorted([r for r in ranking if r[metric] is not None],key=lambda r:r[metric],reverse=metric!='Deaths')[:5]
-            if ranking: st.dataframe([{'Rank':i+1,**r} for i,r in enumerate(ranking)],hide_index=True,use_container_width=True)
-            else: st.caption('No player statistics')
+            if ranking: st.dataframe([{tr('Rank'):i+1,**{tr(k):v for k,v in r.items()}} for i,r in enumerate(ranking)],hide_index=True,use_container_width=True)
+            else: st.caption(tr('No player statistics'))
             st.button(tr('Compare Players'),use_container_width=True,on_click=navigate,args=('Player Comparison','Player Comparison'))
         with st.container(border=True):
             st.subheader(tr('Recent Competitions'))
