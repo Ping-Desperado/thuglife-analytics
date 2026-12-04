@@ -334,7 +334,7 @@ if not db.execute('SELECT username FROM admin_accounts WHERE super_admin=1').fet
 def account(u):
     return db.execute('SELECT username,password,super_admin FROM admin_accounts WHERE username=?', (u,)).fetchone()
 LEGACY_ROLES = {'Tank', 'Healer', 'DPS', 'CC', 'Dispel', 'Protector', 'Objective', 'Flexible'}
-roles = list(dict.fromkeys(NEW_ASSIGNED_ROLES + [r for r in get('custom_roles', []) if r not in LEGACY_ROLES]))
+roles = list(dict.fromkeys(NEW_ASSIGNED_ROLES + [r for r in get('custom_roles', []) if r.casefold() != 'flexible']))
 role_meta = get('role_meta', {})
 def member_roles(m):
     return [r for r in (m['roles'] if 'roles' in m else m.get('preferred_roles', [m.get('role')])) or [] if r in roles]
@@ -695,7 +695,7 @@ def role_analysis(mid,start,end,field=None):
 def role_scores(mid, field=None, scorer=None):
     scorer=scorer or stat_score
     out={}
-    for r in NEW_ASSIGNED_ROLES:
+    for r in roles:
         vals=[scorer(mid,[r],f) for f in ([field] if field else ['Main','Secondary'])]
         vals=[v for v in vals if v is not None]
         if vals: out[r]=sum(vals)/len(vals)
@@ -1820,6 +1820,62 @@ elif page == 'My Profile' and member:
     role_analysis(member['id'],start,end)
 elif page == 'Role Management' and admin:
     TH.update({'Select role to edit weights':'เลือกบทบาทเพื่อแก้ไขน้ำหนัก','Edit weights below and save when the total is 100%.':'แก้ไขน้ำหนักด้านล่าง แล้วบันทึกเมื่อผลรวมเท่ากับ 100%','Manage role names':'จัดการชื่อบทบาท'})
+    TH.update({'Role name already exists or is reserved (Flexible), or exceeds 60 characters.':'ชื่อบทบาทซ้ำ เป็นชื่อสงวน Flexible หรือยาวเกิน 60 ตัวอักษร'})
+    st.caption('Role editor • 2026-12-04 R3')
+    pending_role=st.session_state.pop('role_editor_pending',None)
+    if pending_role in roles:
+        st.session_state['weight_role_selector']=pending_role
+        st.session_state['role_name_selector']=pending_role
+    st.divider()
+    st.subheader(tr('Manage role names'))
+    st.dataframe([{tr('Role'):role_label(r)} for r in roles],hide_index=True,use_container_width=True)
+    TH.update({'Role saved successfully':'บันทึกบทบาทสำเร็จ','Role save conflict':'บันทึกไม่สำเร็จ กรุณาลองใหม่','Select role to edit':'เลือกบทบาทที่ต้องการแก้ไข'})
+    saved_role=st.session_state.pop('role_saved_notice',None)
+    if saved_role: st.success(tr('Role saved successfully')+' — '+role_label(saved_role))
+    target=st.selectbox(tr('Select role to edit'),['']+roles,format_func=lambda r:role_label(r) if r else tr('Add role'),key='role_name_selector')
+    meta=role_meta.get(target,{})
+    with st.form('role_editor_'+target,clear_on_submit=False):
+        english=st.text_input(tr('English name'),value=meta.get('en',target)).strip()
+        thai=st.text_input(tr('Thai name'),value=meta.get('th',TH.get(target,''))).strip()
+        if target: st.caption(tr('Role Code')+': '+target)
+        go=st.form_submit_button(tr('Save roles'))
+    if go:
+        if not english or not thai:
+            st.error(tr('Both language names are required'))
+        else:
+            try:
+                db.execute('BEGIN IMMEDIATE')
+                actor=account(st.session_state.get('admin_username',''))
+                if not actor or actor[1]!=st.session_state.get('admin_token'): raise PermissionError()
+                custom=get('custom_roles',[])
+                metadata=get('role_meta',{})
+                existing=list(dict.fromkeys(NEW_ASSIGNED_ROLES+[r for r in custom if r.casefold() != 'flexible']))
+                role_name=target or english
+                if len(english)>60 or len(thai)>60 or (not target and (english.casefold() in {r.casefold() for r in existing+['Flexible']})) or (target and target not in existing) or any(r!=target and (english.casefold()==metadata.get(r,{}).get('en',r).casefold() or thai.casefold()==(metadata.get(r,{}).get('th') or TH.get(r,r)).casefold()) for r in existing):
+                    raise ValueError('duplicate')
+                if not target:
+                    db.execute('INSERT OR REPLACE INTO state VALUES (?,?)',('custom_roles',json.dumps(custom+[role_name],ensure_ascii=False)))
+                if not target:
+                    config=get('power_weights',{})
+                    config.setdefault(role_name,{k:{'weight':0.0,'lower':k=='Deaths'} for k in METRICS})
+                    db.execute('INSERT OR REPLACE INTO state VALUES (?,?)',('power_weights',json.dumps(config,ensure_ascii=False)))
+                metadata[role_name]=dict(en=english,th=thai)
+                db.execute('INSERT OR REPLACE INTO state VALUES (?,?)',('role_meta',json.dumps(metadata,ensure_ascii=False)))
+                db.commit()
+                db.refresh()
+                if get('role_meta',{}).get(role_name)!=dict(en=english,th=thai) or (not target and role_name not in get('custom_roles',[])):
+                    raise RuntimeError('Role verification failed')
+            except ValueError as exc:
+                db.rollback()
+                st.error(tr('Role name already exists or is reserved (Flexible), or exceeds 60 characters.') if str(exc)=='duplicate' else tr('Role save conflict')+' ('+type(exc).__name__+')')
+            except Exception as exc:
+                db.rollback()
+                st.error(tr('Role save conflict')+' ('+type(exc).__name__+')')
+                print('[Role save]',type(exc).__name__,getattr(exc,'code',''),flush=True)
+            else:
+                st.session_state['role_editor_pending']=role_name
+                st.session_state['role_saved_notice']=role_name
+                st.rerun()
     st.divider()
     st.subheader(tr('Performance Metrics'))
     target=st.selectbox(tr('Select role to edit weights'),roles,format_func=role_label,key='weight_role_selector') if roles else None
@@ -1846,36 +1902,19 @@ elif page == 'Role Management' and admin:
         if st.button(tr('Save performance metrics'),key='save_power_v2_'+target,disabled=not valid):
             try:
                 db.execute('BEGIN IMMEDIATE')
-                actor=account(current[0])
+                actor=account(st.session_state.get('admin_username',''))
                 if not actor or actor[1]!=st.session_state.get('admin_token'): raise ValueError('Permission denied')
                 config=get('power_weights',{})
                 config[target]=settings
                 put('power_weights',config)
-            except Exception:
+                db.refresh()
+                if get('power_weights',{}).get(target)!=settings: raise RuntimeError('Weight verification failed')
+            except Exception as exc:
                 db.rollback()
-                st.error(tr('Weight save failed'))
+                st.error(tr('Weight save failed')+' ('+type(exc).__name__+')')
             else:
                 st.session_state['weight_saved']=target
                 st.rerun()
-    st.divider()
-    st.subheader(tr('Manage role names'))
-    st.dataframe([{tr('Role'):role_label(r)} for r in roles],hide_index=True,use_container_width=True)
-    target=st.selectbox(tr('Role'),['']+roles,format_func=lambda r:role_label(r) if r else tr('Add role'))
-    meta=role_meta.get(target,{})
-    with st.form('role_editor'):
-        english=st.text_input(tr('English name'),value=meta.get('en',target)).strip()
-        thai=st.text_input(tr('Thai name'),value=meta.get('th',TH.get(target,''))).strip()
-        role_name=target or english
-        if target: st.caption(tr('Role Code')+': '+target)
-        go=st.form_submit_button(tr('Save roles'))
-    if go:
-        if not english or not thai:
-            st.error(tr('Both language names are required'))
-        elif len(english)>60 or len(thai)>60 or any(r!=target and (english.casefold()==role_meta.get(r,{}).get('en',r).casefold() or thai.casefold()==(role_meta.get(r,{}).get('th') or TH.get(r,r)).casefold()) for r in roles):
-            st.error(tr('Invalid or duplicate role'))
-        else:
-            if not target: put('custom_roles',get('custom_roles',[])+[role_name])
-            role_meta[role_name]=dict(en=english,th=thai); put('role_meta',role_meta); st.rerun()
 elif page == 'Admin Management' and admin:
     rows = db.execute('SELECT username,super_admin FROM admin_accounts ORDER BY super_admin DESC,username').fetchall()
     st.dataframe([{tr('Username'):u,tr('Role'):tr('Super Admin' if owner else 'Admin'),tr('Status'):tr('Protected account' if owner else 'Active')} for u,owner in rows], use_container_width=True, hide_index=True)
