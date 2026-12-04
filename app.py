@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
+from roles import load_roles, manage, status
+from parties import manage_parties
 st.set_page_config(page_title='THUGLIFE Analytics',layout='wide')
 M=['Kill','Assist','Player Damage','Building Damage','Heal','Endure','Deaths','Revive','Monster','Flag Repair','Boss Kill','Boss Damage']
 O=['Salt888','Myst','TMZGuild #1','Onyx','TMZGuild #2','MoonShade']
@@ -56,6 +58,9 @@ def load(signature):
  d['Active'] = d[M].ne(0).any(axis=1); d[M] = d[M].where(d[M]>=0)
  return d, errors
 D, errors = load(tuple((f.name,f.stat().st_mtime_ns,f.stat().st_size) for f in sorted(DATA.iterdir()) if f.is_file()))
+records, role_choices, role_ready = load_roles()
+for col,key in [('Primary Role','primary_role'),('Secondary Role','secondary_role')]:
+ D[col]=D.apply(lambda r: records.get(r.Player,{}).get(key,'Unassigned') if r.Guild=='ThugLife' else 'Unassigned',axis=1)
 T=D[D.Guild.eq('ThugLife')]
 labels=D.drop_duplicates('Match').set_index('Match')['Match label'].to_dict()
 O=list(labels.values())
@@ -69,12 +74,25 @@ def trend(x,m):
  a=x.groupby(['Match','Match label','Field'])[m].sum(min_count=1).reset_index().sort_values('Match'); f=px.line(a,x='Match label',y=m,color='Field',markers=True,color_discrete_map={'Main':GOLD,'Secondary':BLUE},category_orders={'Match label':O}); f.update_traces(line_width=3,marker_size=8,connectgaps=False); f.update_layout(xaxis_title=None,yaxis_title=m); chart(f)
 def cards(items):
  for c,(k,v) in zip(st.columns(len(items)),items): c.metric(k,v)
-st.title('THUGLIFE')
+st.title('THUGLIFE Analytics V2.1')
 st.caption(f'Guild League Statistics · {D.Match.nunique()} matches · {D.Dataset.nunique()} datasets · {len(D):,} records')
 if errors:
  with st.expander(f'Data import warnings ({len(errors)})'):
   for error in errors: st.warning(error)
-page=st.radio('Navigation',['Player Statistics','Ranking','Comparison','Match History','Overview'],horizontal=True,label_visibility='collapsed')
+page=st.radio('Navigation',['Player Statistics','Ranking','Comparison','Match History','Overview','Role Management','Party Management','Database Status'],horizontal=True,label_visibility='collapsed')
+if page=='Database Status':
+ status(); st.stop()
+if page=='Party Management':
+ try: manage_parties(T,records,role_ready)
+ except Exception: st.error('Party operation failed. Check database status or duplicate assignments.')
+ st.stop()
+if page=='Role Management':
+ try: manage(T.Player.unique(),records,role_choices,role_ready)
+ except Exception: st.error('Role operation failed. Check database status.')
+ st.stop()
+if not role_ready: st.caption('Role database not connected; statistics remain available.')
+role_filter=st.multiselect('Primary Role (optional)',role_choices)
+secondary_filter=st.multiselect('Secondary Role (optional)',role_choices)
 field=st.radio('Battlefield',['Main','Secondary','All'],horizontal=True)
 today = datetime.now(ZoneInfo('Asia/Bangkok')).date()
 period = st.selectbox('Date range', ['Last 1 week','Last 2 weeks','Last 4 weeks','Last 8 weeks','Last 12 weeks','All time','Custom range'])
@@ -93,9 +111,13 @@ st.caption('Legacy match dates (25 Oct–29 Nov 2026) are estimated weekly dates
 with st.expander('Filter matches (optional)'):
  matches = st.multiselect('Matches', available, default=available, format_func=lambda i:labels[i], key='matches_'+str(available))
 if not matches: st.info('No matches in this period. Select a longer date range.'); st.stop()
-X=T[T.Match.isin(matches)]; X=X if field=='All' else X[X.Field.eq(field)]; A=X[X.Active]; st.header(page)
+X=T[T.Match.isin(matches)]; X=X if field=='All' else X[X.Field.eq(field)]
+if role_filter: X=X[X['Primary Role'].isin(role_filter)]
+if secondary_filter: X=X[X['Secondary Role'].isin(secondary_filter)]
+A=X[X.Active]; st.header(page)
 if (X.empty or A.empty) and page not in ('Comparison','Match History'): st.info('No active records for this selection.'); st.stop()
 if page=='Overview':
+ st.subheader('Guild Role Distribution'); roles_count=A.drop_duplicates('Player')['Primary Role'].value_counts().rename_axis('Role').reset_index(name='Players'); chart(px.pie(roles_count,names='Role',values='Players',hole=.6))
  cards([('Matches',X.Match.nunique()),('Characters',A.Player.nunique()),('Kills',f'{A.Kill.sum():,.0f}'),('Revives',f'{A.Revive.sum():,.0f}')]); l,r=st.columns([1,1.35]);
  with l:
   st.subheader('Class distribution'); q=A.groupby('Job').size().reset_index(name='Appearances'); f=px.pie(q,names='Job',values='Appearances',hole=.72,color_discrete_sequence=COLORS); f.update_traces(textinfo='percent'); f.update_layout(annotations=[dict(text=f'{len(A):,}<br>records',x=.5,y=.5,showarrow=False,font_size=16)],legend=dict(orientation='v',x=1,y=.5)); chart(f)
@@ -105,9 +127,11 @@ if page=='Overview':
 elif page=='Ranking':
  l,r,s=st.columns(3); j=l.selectbox('Class',['All']+sorted(A.Job.unique())); m=r.selectbox('Metric',M); mode=s.selectbox('Aggregation',['Average','Total']); q=rank(A if j=='All' else A[A.Job.eq(j)],m,mode); st.subheader(f'Top 15 · {m}'); bars(q,m,15); q.index+=1; st.dataframe(q,use_container_width=True); st.caption('Average per active battlefield appearance. Deaths: lower is ranked first. No combined role score.')
 elif page=='Player Statistics':
- p=st.selectbox('Character',sorted(X.Player.unique())); y=X[X.Player.eq(p)]; a=y[y.Active]; st.subheader(p); st.caption(' / '.join(y.Job.unique())); cards([('Active appearances',len(a)),('Kills',f'{a.Kill.sum():,.0f}'),('Assists',f'{a.Assist.sum():,.0f}'),('Deaths',f'{a.Deaths.sum():,.0f}')]); m=st.selectbox('Performance metric',M); trend(a,m); st.subheader('All metrics'); st.dataframe(pd.DataFrame({'Total':a[M].sum(min_count=1),'Average / appearance':a[M].mean()}),use_container_width=True); st.subheader('Match records'); st.dataframe(y[['Match label','Field','Job','Active']+M],hide_index=True,use_container_width=True)
+ p=st.selectbox('Character',sorted(X.Player.unique())); y=X[X.Player.eq(p)]; a=y[y.Active]; st.subheader(p); st.caption(' / '.join(y.Job.unique())+' · '+y['Primary Role'].iloc[0]+' / '+y['Secondary Role'].iloc[0]); cards([('Active appearances',len(a)),('Kills',f'{a.Kill.sum():,.0f}'),('Assists',f'{a.Assist.sum():,.0f}'),('Deaths',f'{a.Deaths.sum():,.0f}')]); m=st.selectbox('Performance metric',M); trend(a,m); st.subheader('All metrics'); st.dataframe(pd.DataFrame({'Total':a[M].sum(min_count=1),'Average / appearance':a[M].mean()}),use_container_width=True); st.subheader('Match records'); st.dataframe(y[['Match label','Field','Job','Active']+M],hide_index=True,use_container_width=True)
 elif page=='Comparison':
  pool=D[D.Match.isin(matches) & D.Active]; pool=pool if field=='All' else pool[pool.Field.eq(field)]
+ if role_filter: pool=pool[pool['Primary Role'].isin(role_filter)]
+ if secondary_filter: pool=pool[pool['Secondary Role'].isin(secondary_filter)]
  guilds=st.multiselect('Guild (optional)',sorted(pool.Guild.unique()),default=['ThugLife'] if 'ThugLife' in pool.Guild.unique() else sorted(pool.Guild.unique())); pool=pool[pool.Guild.isin(guilds)]
  jobs=st.multiselect('Class (optional)',sorted(pool.Job.unique())); pool=pool[pool.Job.isin(jobs)] if jobs else pool
  pool=pool.copy(); pool['Character']=pool.Player+' · '+pool.Job+' · '+pool.Guild
@@ -116,12 +140,12 @@ elif page=='Comparison':
  a=pool[pool.Character.isin(selected)]; mode=st.radio('Values',['Average','Total'],horizontal=True); g=a.groupby('Character'); q=g[M].mean() if mode=='Average' else g[M].sum(min_count=1); q=q.reindex(selected)
  m=st.selectbox('Statistic',M); b=q[m].dropna().sort_values(ascending=m=='Deaths'); f=go.Figure(go.Bar(x=b.values,y=b.index,orientation='h',marker_color=[COLORS[selected.index(n)%len(COLORS)] for n in b.index],text=[f'{v:,.1f}' for v in b.values],textposition='auto')); f.update_yaxes(autorange='reversed',categoryorder='array',categoryarray=b.index.tolist()); chart(f,max(300,45*len(b)+90))
  st.subheader('Player Power Comparison')
- power_mode=st.radio('Power benchmark',['Overall Power','Class Power'],horizontal=True)
+ power_mode=st.radio('Power benchmark',['Overall Power','Class Power','Role Power'],horizontal=True)
  axes=st.multiselect('Power attributes',M,default=M[:8],key='power_axes')
  reference=D[D.Match.isin(matches) & D.Active].copy()
  if field!='All': reference=reference[reference.Field.eq(field)]
  reference['Character']=reference.Player+' · '+reference.Job+' · '+reference.Guild
- rg=reference.groupby(['Character','Job'])[M]
+ rg=reference.groupby(['Character','Job','Primary Role'])[M]
  ref=rg.mean() if mode=='Average' else rg.sum(min_count=1)
  ref=ref.reset_index()
  if len(axes)<3: st.info('Select at least three power attributes.')
@@ -130,7 +154,10 @@ elif page=='Comparison':
   labels=['Survival (low deaths)' if k=='Deaths' else k for k in axes]
   for i,n in enumerate(selected):
    job=a.loc[a.Character.eq(n),'Job'].iloc[0]
-   base=ref if power_mode=='Overall Power' else ref[ref.Job.eq(job)]
+   role=a.loc[a.Character.eq(n),'Primary Role'].iloc[0]
+   if power_mode=='Role Power' and role=='Unassigned':
+    st.warning(n+' has no assigned role'); continue
+   base=ref if power_mode=='Overall Power' else (ref[ref.Job.eq(job)] if power_mode=='Class Power' else ref[ref['Primary Role'].eq(role)])
    scores=[]; raw=[]
    for k in axes:
     v=q.loc[n,k]; vals=base[k].dropna(); raw.append(v)
@@ -147,4 +174,4 @@ elif page=='Comparison':
  st.subheader('Match history'); h=a.groupby(['Match','Match label','Character'])[m].agg('mean' if mode=='Average' else lambda x:x.sum(min_count=1)).reset_index(); chart(px.line(h,x='Match label',y=m,color='Character',markers=True,category_orders={'Match label':O},color_discrete_sequence=COLORS)); st.dataframe(g.size().rename('Active appearances'),use_container_width=True)
 
 else:
- n=st.selectbox('Match',matches,format_func=lambda i:labels[i]); y=D[D.Match.eq(n)]; y=y if field=='All' else y[y.Field.eq(field)]; m=st.selectbox('Metric',M); q=y.groupby(['Guild','Field'])[m].sum(min_count=1).reset_index(); chart(px.bar(q,x='Guild',y=m,color='Field',barmode='group',color_discrete_map={'Main':GOLD,'Secondary':BLUE})); st.dataframe(y[['Guild','Player','Job','Field']+M],hide_index=True,use_container_width=True)
+ n=st.selectbox('Match',matches,format_func=lambda i:labels[i]); y=D[D.Match.eq(n)]; y=y if field=='All' else y[y.Field.eq(field)]; m=st.selectbox('Metric',M); q=y.groupby(['Guild','Field'])[m].sum(min_count=1).reset_index(); chart(px.bar(q,x='Guild',y=m,color='Field',barmode='group',color_discrete_map={'Main':GOLD,'Secondary':BLUE})); st.dataframe(y[['Guild','Player','Job','Field','Primary Role','Secondary Role']+M],hide_index=True,use_container_width=True)
