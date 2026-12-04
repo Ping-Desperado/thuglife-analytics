@@ -12,6 +12,20 @@ TH.update({'My Dashboard':'สถิติของฉัน','Period':'ช่�
 TH.update({'Choose login type':'เลือกประเภทการเข้าสู่ระบบ','Back to login selection':'กลับไปเลือกประเภทการเข้าสู่ระบบ','Member':'สมาชิก'})
 TH.update({'Match Attendance':'การเข้าร่วมแข่งขัน','Present':'เข้าร่วม','On Leave':'ลา','Absent':'ขาด','Confirm match result':'ยืนยันผลการแข่งขัน','Reconfirm match result':'ยืนยันผลการแข่งขันใหม่','Pending confirmation':'รอยืนยันผล','Confirmed':'ยืนยันแล้ว','Statistics changed; reconfirm result':'สถิติเปลี่ยนแปลง กรุณายืนยันผลใหม่','Verify all player statistics are complete':'ตรวจสอบว่าสถิติผู้เล่นครบถ้วนแล้ว','Attendance recorded':'บันทึกการเข้าร่วมแล้ว','No confirmed attendance':'ยังไม่มีข้อมูลการเข้าร่วมที่ยืนยันแล้ว','Save score first':'กรุณาบันทึกคะแนนก่อน','No player statistics':'ไม่มีสถิติผู้เล่น','THUGLIFE %':'คะแนน THUGLIFE %'})
 METRICS = ['Kill','Assist','Player Damage','Building Damage','Heal','Endure','Deaths','Revive','Monster','Flag Repair','Boss Kill','Boss Damage']
+TH.update({'Guild League Management':'จัดการกิลด์ลีก','Enter opponent':'กรุณาระบุคู่แข่ง','Copy lineup from another match':'ดึงแผนจากแมตช์อื่น','Replace current lineup':'ยืนยันแทนที่แผนปัจจุบัน','Copy lineup':'ดึงแผนจัดทีม','Lock party':'ล็อกปาร์ตี้','Unlock party':'ปลดล็อกปาร์ตี้','Reset Member PIN':'รีเซ็ต PIN สมาชิก','Confirm PIN reset':'ยืนยันรีเซ็ต PIN','PIN reset successfully':'รีเซ็ต PIN สำเร็จ'})
+def copy_lineup(source,active,leaves,match_date):
+    result=json.loads(json.dumps(source))
+    eligible={m['id'] for m in active}-{l['member'] for l in leaves if l['start']<=match_date<=l['end']}
+    seen=set()
+    for party in result:
+        party['party_lock']=False
+        for slot in party['slots']:
+            mid=slot['member']
+            if mid not in eligible or mid in seen:
+                slot.update(member=None,lock=False)
+            else: seen.add(mid)
+    return result
+
 def tr(value):
  if st.session_state.get('language','English') != 'ไทย' or not isinstance(value,str): return value
  if value in TH: return TH[value]
@@ -347,7 +361,7 @@ with st.sidebar:
             st.session_state.pop('member_id',None)
             st.session_state.pop('member_token',None)
             st.rerun()
-    menus = {'Dashboard': ['Overview'], 'Competitions': ['Calendar', 'Match Results', 'Match Attendance'], 'Analytics': ['Match Comparison'], 'Guild Management': ['Members', 'Leave History'], 'Party Management': ['Party Builder', 'Lineup History', 'Presets'], 'My Account': ['My Leave'], 'Administration': ['Admin Management', 'Change Password']}
+    menus = {'Dashboard': ['Overview'], 'Competitions': ['Calendar', 'Match Results', 'Match Attendance'], 'Analytics': ['Match Comparison'], 'Guild Management': ['Members', 'Leave History'], 'Party Management': ['Guild League Management', 'Lineup History', 'Presets'], 'My Account': ['My Leave'], 'Administration': ['Admin Management', 'Change Password']}
     if not admin:
         menus.pop('Administration')
     if member:
@@ -436,6 +450,15 @@ elif page == 'Members':
             m['status'] = status
             put('members', M)
             st.rerun()
+        with st.form('reset_member_pin'):
+            target=st.selectbox(tr('Select character'),list(names),format_func=lambda i:names[i])
+            confirm=st.checkbox(tr('Confirm PIN reset'))
+            reset=st.form_submit_button(tr('Reset Member PIN'))
+        if reset and confirm:
+            target_member=next(x for x in M if x['id']==target)
+            target_member.update(pin=None,pin4=False)
+            put('members',M); put(f'pin_attempts_{target}',{'count':0,'until':0})
+            st.success(tr('PIN reset successfully'))
         st.dataframe(local_rows(get('membership_history', [])))
 elif page == 'Calendar':
     st.dataframe(local_rows(E))
@@ -555,7 +578,7 @@ elif page == 'Lineup History':
                         with col:
                             with st.expander(p['name'], expanded=True):
                                 st.dataframe([{tr('Role'):tr(s['role']),tr('Player'):names.get(s['member'],tr('Vacant')),tr('Locked'):s['lock'],tr('Actual battlefield'):tr(actual.get(s['member'],'—')),tr('Attendance status'):tr(attendance.get(s['member'],'—'))} for s in p['slots']],hide_index=True,use_container_width=True)
-elif page in ['Party Builder', 'Presets']:
+elif page in ['Guild League Management', 'Presets']:
     P = get('parties', [])
     presets = get('presets', {})
     if page == 'Presets':
@@ -572,7 +595,28 @@ elif page in ['Party Builder', 'Presets']:
                     put('parties', presets[n])
                     st.rerun()
     else:
-        e = choose_event() if E else None
+        if admin:
+            with st.expander(tr('Create match'), expanded=not E):
+                with st.form('league_create'):
+                    d=st.date_input(tr('Date'))
+                    t=st.time_input(tr('Time'),time(20))
+                    o=st.text_input(tr('Opponent'))
+                    go=st.form_submit_button(tr('Create match'))
+                if go:
+                    if not o.strip(): st.error(tr('Enter opponent'))
+                    else:
+                        eid=max([x['id'] for x in E],default=0)+1
+                        E.append(dict(id=eid,date=str(d),time=str(t),opponent=o.strip()))
+                        put('events',E)
+                        st.session_state['league_match']=eid
+                        st.rerun()
+        if not E:
+            st.info(tr('No competitions')); st.stop()
+        ids=[x['id'] for x in sorted(E,key=lambda x:(x['date'],x['time']),reverse=True)]
+        emap={x['id']:x for x in E}
+        if st.session_state.get('league_match') not in ids: st.session_state['league_match']=ids[0]
+        eid=st.selectbox(tr('Match'),ids,format_func=lambda i:f"{emap[i]['date']} — {emap[i]['opponent']}",key='league_match')
+        e=emap[eid]
         lineup_key = str(e['id']) if e else None
         def save_lineup(parties):
             if lineup_key is None: put('parties',parties)
@@ -582,6 +626,15 @@ elif page in ['Party Builder', 'Presets']:
                 put('match_lineups',lineups)
         P = get('match_lineups',{}).get(lineup_key,[]) if lineup_key else get('parties',[])
         if admin:
+            sources=get('match_lineups',{})
+            source_ids=[i for i in ids if i!=eid and sources.get(str(i))]
+            if source_ids:
+                with st.expander(tr('Copy lineup from another match')):
+                    src=st.selectbox(tr('Match'),source_ids,format_func=lambda i:f"{emap[i]['date']} — {emap[i]['opponent']}",key='copy_source')
+                    confirm=st.checkbox(tr('Replace current lineup'),key='copy_confirm') if P else True
+                    if st.button(tr('Copy lineup'),disabled=not confirm or any(p.get('party_lock') for p in P)):
+                        copied=copy_lineup(sources[str(src)],active,L,e['date'])
+                        save_lineup(copied); st.rerun()
             with st.form('partyadd'):
                 field = st.selectbox(tr('Battlefield'), ['Main', 'Secondary'], format_func=tr, key='ui_126_' + str('Battlefield'))
                 raid = st.text_input(tr('Raid name'), key='ui_126_' + str('Raid name'))
@@ -598,18 +651,18 @@ elif page in ['Party Builder', 'Presets']:
                 idx = st.selectbox(tr('Edit party'), range(len(P)), format_func=lambda i: tr(P[i]['field']) + ' / ' + P[i]['raid'] + ' / ' + P[i]['name'], key='ui_131_' + str('Edit party'))
                 party = P[idx]
                 with st.form(f'editparty_{lineup_key}_{idx}'):
-                    party['name'] = st.text_input(tr('Party name'), party['name'], key=f'ui_133_{lineup_key}_{idx}_' + str('Party name'))
+                    party['name'] = st.text_input(tr('Party name'), party['name'], disabled=party.get('party_lock',False), key=f'ui_133_{lineup_key}_{idx}_' + str('Party name'))
                     used = {s['member'] for i, p in enumerate(P) if i != idx for s in p['slots'] if s['member']}
                     for i, s in enumerate(party['slots']):
                         a, b, c = st.columns([2, 3, 1])
-                        s['role'] = a.selectbox(tr(f'Role {i + 1}'), roles, index=roles.index(s['role']), format_func=tr, key=f'ui_135_{lineup_key}_{idx}_' + str(f'Role {i + 1}'))
+                        s['role'] = a.selectbox(tr(f'Role {i + 1}'), roles, index=roles.index(s['role']), format_func=tr, disabled=party.get('party_lock',False), key=f'ui_135_{lineup_key}_{idx}_' + str(f'Role {i + 1}'))
                         opts = [None] + [m['id'] for m in active if m['id'] not in used or m['id'] == s['member']]
                         if s['member'] not in opts:
                             opts.append(s['member'])
-                        s['member'] = b.selectbox(tr(f'Player {i + 1}'), opts, index=opts.index(s['member']), format_func=lambda x: names.get(x, 'Auto'), key=f'ui_137_{lineup_key}_{idx}_' + str(f'Player {i + 1}'))
-                        s['lock'] = c.checkbox(tr(f'Lock {i + 1}'), s['lock'], key=f'ui_137_{lineup_key}_{idx}_' + str(f'Lock {i + 1}'))
-                    go = st.form_submit_button(tr('Save party'))
-                if go:
+                        s['member'] = b.selectbox(tr(f'Player {i + 1}'), opts, index=opts.index(s['member']), format_func=lambda x: names.get(x, tr('Vacant')), disabled=party.get('party_lock',False), key=f'ui_137_{lineup_key}_{idx}_' + str(f'Player {i + 1}'))
+                        s['lock'] = c.checkbox(tr(f'Lock {i + 1}'), s['lock'], disabled=party.get('party_lock',False), key=f'ui_137_{lineup_key}_{idx}_' + str(f'Lock {i + 1}'))
+                    go = st.form_submit_button(tr('Save party'), disabled=party.get('party_lock',False))
+                if go and not party.get('party_lock'):
                     ids = [s['member'] for p in P for s in p['slots'] if s['member']]
                     if len(ids) != len(set(ids)) or any((s['lock'] and (not s['member']) for p in P for s in p['slots'])):
                         st.error(tr('Duplicate player or empty locked slot'))
@@ -619,14 +672,14 @@ elif page in ['Party Builder', 'Presets']:
             if st.button(tr('Auto Formation'), key='ui_143_' + str('Auto Formation')):
                 P = get('match_lineups',{}).get(lineup_key,[]) if lineup_key else get('parties',[])
                 blocked = {l['member'] for l in L if e and l['start'] <= e['date'] <= l['end']}
-                used = {s['member'] for p in P for s in p['slots'] if s['lock']}
+                used = {s['member'] for p in P for s in p['slots'] if s['lock'] or p.get('party_lock') if s['member']}
                 eligible = [m for m in active if m['id'] not in blocked]
                 warnings = []
                 for p in P:
                     for s in p['slots']:
                         if s['lock'] and s['member'] not in {m['id'] for m in eligible}:
                             warnings.append(names.get(s['member'], 'Unknown') + ' locked but unavailable')
-                for s in sorted([s for p in P for s in p['slots'] if not s['lock']], key=lambda s: s['role'] == 'Flexible'):
+                for s in sorted([s for p in P for s in p['slots'] if not s['lock'] and not p.get('party_lock')], key=lambda s: s['role'] == 'Flexible'):
                     candidates = [m for m in eligible if m['id'] not in used and (s['role'] == 'Flexible' or m['role'] == s['role'])]
                     candidates.sort(key=lambda m: m['power'] if m['power'] is not None else -1, reverse=True)
                     s['member'] = candidates[0]['id'] if candidates else None
@@ -636,9 +689,20 @@ elif page in ['Party Builder', 'Presets']:
                 st.session_state.warnings = warnings
         for w in st.session_state.get('warnings', []):
             st.warning(tr(w))
-        for p in P:
-            with st.expander(tr(p['field']) + ' / ' + p['raid'] + ' / ' + p['name'], expanded=False):
-                st.table(local_rows([dict(Role=s['role'], Player=names.get(s['member'], 'Vacant'), Locked=s['lock']) for s in p['slots']]))
+        for field in ['Main','Secondary']:
+            st.subheader(tr(field))
+            for raid in dict.fromkeys(p['raid'] for p in P if p['field']==field):
+                st.markdown('**'+raid+'**')
+                group=[(i,p) for i,p in enumerate(P) if p['field']==field and p['raid']==raid]
+                for start in range(0,len(group),3):
+                    for col,(i,p) in zip(st.columns(3),group[start:start+3]):
+                        with col:
+                            st.markdown(('🔒 ' if p.get('party_lock') else '')+p['name'])
+                            st.dataframe([{tr('Role'):tr(x['role']),tr('Player'):names.get(x['member'],tr('Vacant')),tr('Locked'):bool(x['lock'])} for x in p['slots']],hide_index=True,use_container_width=True)
+                            if admin and st.button(tr('Unlock party' if p.get('party_lock') else 'Lock party'),key=f'party_lock_{eid}_{i}',use_container_width=True):
+                                fresh=get('match_lineups',{}).get(lineup_key,[])
+                                fresh[i]['party_lock']=not fresh[i].get('party_lock',False)
+                                save_lineup(fresh); st.rerun()
 elif page == 'Admin Management' and admin:
     rows = db.execute('SELECT username,super_admin FROM admin_accounts ORDER BY super_admin DESC,username').fetchall()
     st.dataframe([{tr('Username'):u,tr('Role'):tr('Super Admin' if owner else 'Admin'),tr('Status'):tr('Protected account' if owner else 'Active')} for u,owner in rows], use_container_width=True, hide_index=True)
