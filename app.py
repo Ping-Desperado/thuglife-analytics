@@ -4,6 +4,7 @@ from datetime import date, time
 st.set_page_config(page_title='THUGLIFE V3 Prototype', layout='wide')
 
 TH = {'Access Code': 'รหัสเข้าเว็บไซต์', 'Enter': 'เข้าสู่เว็บไซต์', 'Invalid code': 'รหัสไม่ถูกต้อง', 'Admin Login': 'เข้าสู่ระบบผู้ดูแล', 'Signed in as Admin': 'เข้าสู่ระบบในฐานะผู้ดูแล', 'Admin Logout': 'ออกจากโหมดผู้ดูแล', 'Logout': 'ออกจากระบบ', 'Dashboard': 'แดชบอร์ด', 'Overview': 'ภาพรวม', 'Competitions': 'การแข่งขัน', 'Calendar': 'ปฏิทิน', 'Match Results': 'ผลการแข่งขัน', 'Analytics': 'วิเคราะห์สถิติ', 'Match Comparison': 'เปรียบเทียบการแข่งขัน', 'Guild Management': 'จัดการกิลด์', 'Members': 'สมาชิก', 'Leave History': 'ประวัติการลา', 'Party Management': 'จัดการปาร์ตี้', 'Party Builder': 'จัดทีม', 'Presets': 'แผนจัดทีม', 'My Account': 'บัญชีของฉัน', 'My Leave': 'แจ้งลาของฉัน', 'Registration': 'ลงทะเบียนแข่งขัน', 'Administration': 'ผู้ดูแลระบบ', 'Settings': 'ตั้งค่า', 'Menu': 'เมนู', 'Page': 'หน้าจอ', 'Sign in to manage THUGLIFE Analytics': 'เข้าสู่ระบบเพื่อจัดการ THUGLIFE Analytics', 'Username': 'ชื่อผู้ใช้', 'Password': 'รหัสผ่าน', 'Login': 'เข้าสู่ระบบ', 'Invalid credentials': 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 'Cancel': 'ยกเลิก', 'LOCAL PROTOTYPE • Synthetic demo data • Not connected to Supabase': 'ระบบทดลองบนเครื่อง • ข้อมูลจำลอง • ยังไม่เชื่อมต่อ Supabase', 'No competitions': 'ไม่มีการแข่งขัน', 'Match': 'การแข่งขัน', 'Character': 'ตัวละคร', 'Personal PIN': 'PIN ส่วนตัว', 'Active members': 'สมาชิกที่ใช้งาน', 'Matches': 'จำนวนการแข่งขัน', 'Leave records': 'รายการลา', 'Character name': 'ชื่อตัวละคร', 'Role': 'บทบาท', 'Initial PIN': 'PIN เริ่มต้น', 'Add member': 'เพิ่มสมาชิก', 'Manage member': 'จัดการสมาชิก', 'Status': 'สถานะ', 'Reason': 'เหตุผล', 'Update status': 'อัปเดตสถานะ', 'Date': 'วันที่', 'Time': 'เวลา', 'Opponent': 'คู่แข่ง', 'Create match': 'สร้างการแข่งขัน', 'WIN': 'ชนะ', 'LOSE': 'แพ้', 'DRAW': 'เสมอ', 'Opponent %': 'คะแนนคู่แข่ง %', 'Save result': 'บันทึกผล', 'Start': 'วันเริ่มต้น', 'End': 'วันสิ้นสุด', 'Submit leave': 'ส่งใบลา', 'Saved': 'บันทึกแล้ว', 'Invalid PIN or dates': 'PIN หรือวันที่ไม่ถูกต้อง', 'Admin only': 'เฉพาะผู้ดูแลระบบ', 'Availability': 'ความพร้อม', 'Confirm': 'ยืนยัน', 'Select match and enter PIN': 'เลือกการแข่งขันและกรอก PIN', 'Preset name': 'ชื่อแผนจัดทีม', 'Save current': 'บันทึกแผนปัจจุบัน', 'Load preset': 'เลือกแผนจัดทีม', 'Load': 'โหลดแผน', 'Battlefield': 'สนามแข่งขัน', 'Raid name': 'ชื่อปาร์ตี้ใหญ่', 'Party name': 'ชื่อปาร์ตี้ย่อย', 'Create party': 'สร้างปาร์ตี้', 'Raid limit: 10 parties': 'ปาร์ตี้ใหญ่รองรับสูงสุด 10 ปาร์ตี้ย่อย', 'Edit party': 'แก้ไขปาร์ตี้', 'Auto': 'เลือกอัตโนมัติ', 'Save party': 'บันทึกปาร์ตี้', 'Duplicate player or empty locked slot': 'ผู้เล่นซ้ำหรือล็อกตำแหน่งที่ไม่มีผู้เล่น', 'Auto Formation': 'จัดทีมอัตโนมัติ', 'Unknown': 'ไม่ทราบชื่อ', 'Vacant': 'ว่าง', 'Changed': 'เปลี่ยนเรียบร้อย', 'Invalid current code or new code too short': 'รหัสเดิมไม่ถูกต้องหรือรหัสใหม่สั้นเกินไป', 'Tank': 'แทงก์', 'Healer': 'ฮีลเลอร์', 'DPS': 'ทำดาเมจ', 'CC': 'ควบคุมศัตรู', 'Dispel': 'ลบบัฟ', 'Protector': 'ป้องกันทีม', 'Objective': 'ทำภารกิจ', 'Flexible': 'ยืดหยุ่น', 'Active': 'ใช้งาน', 'Inactive': 'ไม่ใช้งาน', 'Suspended': 'ระงับ', 'Left': 'ออกจากกิลด์', 'Kicked': 'ถูกนำออก', 'Available': 'พร้อม', 'Late': 'มาสาย', 'Tentative': 'ยังไม่แน่นอน', 'Unavailable': 'ไม่พร้อม', 'Main': 'สนามหลัก', 'Secondary': 'สนามรอง', 'Kill': 'สังหาร', 'Assist': 'ช่วยสังหาร', 'Player Damage': 'ดาเมจผู้เล่น', 'Building Damage': 'ดาเมจสิ่งก่อสร้าง', 'Heal': 'ฟื้นฟู HP', 'Endure': 'รับความเสียหาย', 'Deaths': 'เสียชีวิต', 'Revive': 'ชุบชีวิต', 'Monster': 'มอนสเตอร์', 'Flag Repair': 'ซ่อมธง', 'Boss Kill': 'สังหารบอส', 'Boss Damage': 'ดาเมจบอส', 'Metric': 'ตัวชี้วัด', 'Player': 'ผู้เล่น', 'Locked': 'ล็อกแล้ว', 'Lock': 'ล็อก', 'id': 'รหัส', 'name': 'ชื่อ', 'role': 'บทบาท', 'status': 'สถานะ', 'power': 'คะแนนพลัง', 'member': 'สมาชิก', 'old': 'สถานะเดิม', 'new': 'สถานะใหม่', 'date': 'วันที่', 'time': 'เวลา', 'reason': 'เหตุผล', 'opponent': 'คู่แข่ง', 'score': 'คะแนน', 'stats': 'สถิติ', 'start': 'เริ่มต้น', 'end': 'สิ้นสุด', 'character': 'ตัวละคร', 'access': 'รหัสเข้าเว็บไซต์', 'admin': 'ผู้ดูแลระบบ', 'Current': 'รหัสปัจจุบัน', 'New': 'รหัสใหม่', 'Change': 'เปลี่ยนรหัส', 'locked but unavailable': 'ถูกล็อกไว้แต่ไม่พร้อมแข่งขัน'}
+TH.update({'Admin Management':'จัดการผู้ดูแลระบบ','Change Password':'เปลี่ยนรหัสผ่าน','Super Admin':'ผู้ดูแลระบบสูงสุด','Add Admin':'เพิ่มผู้ดูแลระบบ','Delete Admin':'ลบผู้ดูแลระบบ','Current password':'รหัสผ่านปัจจุบัน','New password':'รหัสผ่านใหม่','Confirm password':'ยืนยันรหัสผ่าน','Invalid username or password (minimum 9 characters)':'ชื่อผู้ใช้ไม่ถูกต้องหรือรหัสผ่านสั้นกว่า 9 ตัวอักษร','Username already exists':'ชื่อผู้ใช้นี้มีอยู่แล้ว','Confirm deletion':'ยืนยันการลบ','Password mismatch or invalid current password':'รหัสผ่านไม่ตรงกันหรือรหัสเดิมไม่ถูกต้อง','No removable admins':'ไม่มีผู้ดูแลระบบที่สามารถลบได้','Admin':'ผู้ดูแลระบบ','Protected account':'บัญชีที่ได้รับการป้องกัน'})
 def tr(value):
  if st.session_state.get('language','English') != 'ไทย' or not isinstance(value,str): return value
  if value in TH: return TH[value]
@@ -18,6 +19,9 @@ def local_rows(rows):
  return [{tr(k): (tr(v) if k in ('role','Role','status','old','new','Metric','Locked') else v) for k,v in r.items()} if isinstance(r,dict) else r for r in rows]
 
 st.markdown("""<style>
+[data-testid="stMainBlockContainer"], [data-testid="stAppViewBlockContainer"] {max-width:100% !important; padding-left:1.5rem !important; padding-right:1.5rem !important;}
+@media(max-width:640px){[data-testid="stMainBlockContainer"], [data-testid="stAppViewBlockContainer"] {padding-left:0.75rem !important;padding-right:0.75rem !important;}}
+
 .st-key-admin_login_btn button {background:#2563eb!important;color:white!important;border-color:#2563eb!important;}
 .st-key-admin_logout_btn button {background:#b45309!important;color:white!important;border-color:#b45309!important;}
 .st-key-site_logout_btn button {background:#dc2626!important;color:white!important;border-color:#dc2626!important;}
@@ -25,7 +29,7 @@ st.markdown("""<style>
 with st.sidebar:
  st.title('THUGLIFE')
  st.radio('Language / ภาษา', ['English','ไทย'], key='language', horizontal=True)
- st.caption('V3.0.3 • TH / EN')
+ st.caption('V3.0.4 • TH / EN')
 
 db = sqlite3.connect('thuglife_demo.sqlite3', timeout=20)
 db.execute('CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT)')
@@ -50,6 +54,13 @@ def verify(p, h):
 for k in ['access', 'admin']:
     if get(k, None) is None:
         put(k, hashed('123456789'))
+db.execute('CREATE TABLE IF NOT EXISTS admin_accounts (username TEXT PRIMARY KEY COLLATE NOCASE, password TEXT NOT NULL, super_admin INTEGER NOT NULL DEFAULT 0)')
+db.execute('INSERT OR IGNORE INTO admin_accounts VALUES (?,?,1)', ('admin', json.dumps(get('admin', []))))
+db.execute("CREATE TRIGGER IF NOT EXISTS protect_owner_delete BEFORE DELETE ON admin_accounts WHEN OLD.super_admin=1 BEGIN SELECT RAISE(ABORT, 'Protected account'); END")
+db.execute("CREATE TRIGGER IF NOT EXISTS protect_owner_identity BEFORE UPDATE OF username,super_admin ON admin_accounts WHEN OLD.super_admin=1 BEGIN SELECT RAISE(ABORT, 'Protected account'); END")
+db.commit()
+def account(u):
+    return db.execute('SELECT username,password,super_admin FROM admin_accounts WHERE username=?', (u,)).fetchone()
 roles = ['Tank', 'Healer', 'DPS', 'CC', 'Dispel', 'Protector', 'Objective', 'Flexible']
 if get('members', None) is None:
     put('members', [dict(id=i, name=f'Demo {i:03}', role=roles[(i - 1) % 7], status='Active', power=i * 37 % 100, pin=hashed('123456789')) for i in range(1, 151)])
@@ -65,14 +76,19 @@ if not st.session_state.get('access'):
         else:
             st.error(tr('Invalid code'))
     st.stop()
-admin = st.session_state.get('admin', False)
+current = account(st.session_state.get('admin_username',''))
+admin = bool(current and st.session_state.get('admin') and st.session_state.get('admin_token') == current[1])
+if not admin:
+    st.session_state.admin = False
+    st.session_state.pop('admin_username', None)
+    st.session_state.pop('admin_token', None)
 with st.sidebar:
     if not admin:
         if st.button(tr('Admin Login'), use_container_width=True, key='admin_login_btn'):
             st.session_state.show_admin_login = True
             st.rerun()
     else:
-        st.caption(tr('Signed in as Admin'))
+        st.caption(f"{current[0]} — {tr('Super Admin' if current[2] else 'Admin')}")
         if st.button(tr('Admin Logout'), use_container_width=True, key='admin_logout_btn'):
             st.session_state.admin = False
             st.session_state.show_admin_login = False
@@ -80,7 +96,7 @@ with st.sidebar:
     if st.button(tr('Logout'), use_container_width=True, key='site_logout_btn'):
         [st.session_state.pop(k, None) for k in list(st.session_state.keys()) if k != 'language']
         st.rerun()
-    menus = {'Dashboard': ['Overview'], 'Competitions': ['Calendar', 'Match Results'], 'Analytics': ['Match Comparison'], 'Guild Management': ['Members', 'Leave History'], 'Party Management': ['Party Builder', 'Presets'], 'My Account': ['My Leave', 'Registration'], 'Administration': ['Settings']}
+    menus = {'Dashboard': ['Overview'], 'Competitions': ['Calendar', 'Match Results'], 'Analytics': ['Match Comparison'], 'Guild Management': ['Members', 'Leave History'], 'Party Management': ['Party Builder', 'Presets'], 'My Account': ['My Leave', 'Registration'], 'Administration': ['Admin Management', 'Change Password']}
     if not admin:
         menus.pop('Administration')
     menu = st.radio(tr('Menu'), list(menus), format_func=tr, key='ui_42_' + str('Menu'))
@@ -95,7 +111,10 @@ if not admin and st.session_state.get('show_admin_login', False):
             p = st.text_input(tr('Password'), type='password', key='ui_49_' + str('Password'))
             go = st.form_submit_button(tr('Login'), use_container_width=True)
         if go:
-            if u == 'admin' and verify(p, get('admin', [])):
+            record = account(u.strip())
+            if record and verify(p, json.loads(record[1])):
+                st.session_state.admin_username = record[0]
+                st.session_state.admin_token = record[1]
                 st.session_state.admin = True
                 st.session_state.show_admin_login = False
                 st.rerun()
@@ -293,15 +312,48 @@ elif page in ['Party Builder', 'Presets']:
         for p in P:
             with st.expander(tr(p['field']) + ' / ' + p['raid'] + ' / ' + p['name'], expanded=True):
                 st.table(local_rows([dict(Role=s['role'], Player=names.get(s['member'], 'Vacant'), Locked=s['lock']) for s in p['slots']]))
-elif page == 'Settings' and admin:
-    for k in ['access', 'admin']:
-        with st.form(k):
-            old = st.text_input(tr('Current ' + k), type='password', key='ui_158_' + str('Current ' + k))
-            new = st.text_input(tr('New ' + k), type='password', key='ui_158_' + str('New ' + k))
-            go = st.form_submit_button(tr('Change ' + k))
-        if go:
-            if verify(old, get(k, [])) and len(new) >= 9:
-                put(k, hashed(new))
-                st.success(tr('Changed'))
-            else:
-                st.error(tr('Invalid current code or new code too short'))
+elif page == 'Admin Management' and admin:
+    rows = db.execute('SELECT username,super_admin FROM admin_accounts ORDER BY super_admin DESC,username').fetchall()
+    st.dataframe([{tr('Username'):u,tr('Role'):tr('Super Admin' if owner else 'Admin'),tr('Status'):tr('Protected account' if owner else 'Active')} for u,owner in rows], use_container_width=True, hide_index=True)
+    with st.form('add_admin', clear_on_submit=True):
+        u = st.text_input(tr('Username')).strip()
+        p = st.text_input(tr('Password'), type='password')
+        confirm = st.text_input(tr('Confirm password'), type='password')
+        go = st.form_submit_button(tr('Add Admin'))
+    if go:
+        if not u or len(p)<9 or p!=confirm:
+            st.error(tr('Invalid username or password (minimum 9 characters)'))
+        else:
+            try:
+                db.execute('INSERT INTO admin_accounts VALUES (?,?,0)', (u,json.dumps(hashed(p))))
+                db.commit()
+                st.rerun()
+            except sqlite3.IntegrityError:
+                st.error(tr('Username already exists'))
+    removable = [u for u,owner in rows if not owner and u != current[0]]
+    if removable:
+        with st.form('delete_admin'):
+            target = st.selectbox(tr('Delete Admin'),removable)
+            confirmed = st.checkbox(tr('Confirm deletion'))
+            go = st.form_submit_button(tr('Delete Admin'))
+        if go and confirmed:
+            db.execute('DELETE FROM admin_accounts WHERE username=? AND super_admin=0 AND username<>?',(target,current[0]))
+            db.commit()
+            st.rerun()
+    else:
+        st.info(tr('No removable admins'))
+elif page == 'Change Password' and admin:
+    with st.form('change_own_password',clear_on_submit=True):
+        old = st.text_input(tr('Current password'),type='password')
+        new = st.text_input(tr('New password'),type='password')
+        confirm = st.text_input(tr('Confirm password'),type='password')
+        go = st.form_submit_button(tr('Change Password'))
+    if go:
+        if verify(old,json.loads(current[1])) and len(new)>=9 and new==confirm:
+            token = json.dumps(hashed(new))
+            db.execute('UPDATE admin_accounts SET password=? WHERE username=? AND password=?',(token,current[0],current[1]))
+            db.commit()
+            st.session_state.admin_token = token
+            st.success(tr('Changed'))
+        else:
+            st.error(tr('Password mismatch or invalid current password'))
