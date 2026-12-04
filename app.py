@@ -54,7 +54,7 @@ function el(tag,parent,text,cls){let x=document.createElement(tag);if(text!==und
 function button(parent,text,fn,disabled=false){let b=el('button',parent,text);b.disabled=disabled;b.onclick=fn;return b}
 function add(parent,label,fn){let box=el('div',parent);let input=el('input',box);input.placeholder=label;button(box,'+ '+label,()=>{if(input.value.trim())fn(input.value.trim())})}
 function choose(pos,node){if(source){let a=source;source=null;document.querySelectorAll('.selected').forEach(x=>x.classList.remove('selected'));if(a.join()!=pos.join())action('swap',{first:a,second:pos})}else{source=pos;node.classList.add('selected')}}
-function render(){root.replaceChildren();source=null;busy=false;let t=args.labels;let pool=el('details',root);el('summary',pool,t.pool+' ('+args.pool.length+')');let search=el('input',pool);search.placeholder=t.search;let list=el('div',pool);function showPool(){list.replaceChildren();args.pool.filter(m=>(m.name+' '+m.job+' '+m.role).toLowerCase().includes(search.value.toLowerCase())).forEach(m=>el('div',list,m.name+' · '+m.job+' · '+m.role))}search.oninput=showPool;showPool();let leave=el('details',root);el('summary',leave,t.leave+' ('+args.leave_names.length+')');el('div',leave,args.leave_names.join(', '));for(let field of ['Main','Secondary']){el('h3',root,t[field]);if(args.admin)add(root,t.raid,name=>action('raid',{field,name}));for(let raid of args.raids.filter(r=>r.field===field)){let h=el('div',root,undefined,'head');el('h4',h,raid.name);if(args.admin)add(h,t.party,name=>action('party',{field,raid:raid.name,name}));let grid=el('div',root,undefined,'grid');args.parties.forEach((p,i)=>{if(p.field!==field||p.raid!==raid.name)return;let card=el('div',grid,undefined,'party');el('strong',card,p.name+(p.party_lock?' 🔒':''));if(args.admin&&!p.party_lock)button(card,t.rename,()=>{let n=prompt(t.rename,p.name);if(n)action('rename',{index:i,name:n})});p.slots.forEach((s,j)=>{let blocked=!args.admin||p.party_lock||s.lock||!s.eligible;let node=el('div',card,undefined,'slot'+(blocked?' blocked':''));node.style.borderColor=s.color;node.style.background=s.color+'18';let name=el('strong',node,s.icon+' '+s.name+(s.lock?' 🔒':''));name.style.color=s.color;el('small',node,(j+1)+'. '+s.job+' · '+s.role);let pos=[i,j];if(!blocked){node.draggable=s.member!==null;node.ondragstart=e=>{source=pos;e.dataTransfer.setData('text/plain',JSON.stringify(pos));e.dataTransfer.effectAllowed='move'};node.ondragover=e=>{e.preventDefault();node.classList.add('target')};node.ondragleave=()=>node.classList.remove('target');node.ondrop=e=>{e.preventDefault();node.classList.remove('target');if(source&&source.join()!=pos.join())action('swap',{first:source,second:pos});source=null};node.onclick=()=>choose(pos,node)}if(args.admin&&!p.party_lock&&!s.lock){let sel=el('select',node);sel.onclick=e=>e.stopPropagation();args.role_options.forEach(r=>{let o=el('option',sel,r.label);o.value=r.id;o.selected=r.id===s.role_id});sel.onchange=()=>action('role',{index:i,slot:j,role:sel.value});let pick=el('select',node);pick.onclick=e=>e.stopPropagation();let hint=el('option',pick,t.assign);hint.value='';let empty=el('option',pick,t.vacant);empty.value='null';args.pool.forEach(m=>{let o=el('option',pick,m.name+' · '+m.job);o.value=m.id});pick.onchange=()=>{if(pick.value)action('assign',{index:i,slot:j,member:pick.value==='null'?null:Number(pick.value)})}}if(args.admin&&!p.party_lock&&s.member!==null){let b=button(node,s.lock?'🔓':'🔒',()=>action('player_lock',{pos}),false);b.onclick=e=>{e.stopPropagation();action('player_lock',{pos})}}});if(args.admin)button(card,p.party_lock?t.unlock:t.lock,()=>action('party_lock',{index:i}));});}}send('streamlit:setFrameHeight',{height:document.documentElement.scrollHeight+12})}
+function render(){root.replaceChildren();source=null;busy=false;let t=args.labels;let pool=el('details',root);el('summary',pool,t.pool+' ('+args.pool.length+')');let search=el('input',pool);search.placeholder=t.search;let list=el('div',pool);function showPool(){list.replaceChildren();args.pool.filter(m=>(m.name+' '+m.job+' '+m.role).toLowerCase().includes(search.value.toLowerCase())).forEach(m=>el('div',list,m.name+' · '+m.job+' · '+m.role))}search.oninput=showPool;showPool();let leave=el('details',root);el('summary',leave,t.leave+' ('+args.leave_names.length+')');el('div',leave,args.leave_names.join(', '));for(let field of ['Main','Secondary']){el('h3',root,t[field]);if(args.admin)add(root,t.raid,name=>action('raid',{field,name}));for(let raid of args.raids.filter(r=>r.field===field)){let h=el('div',root,undefined,'head');el('h4',h,raid.name);if(args.admin)add(h,t.party,name=>action('party',{field,raid:raid.name,name}));let grid=el('div',root,undefined,'grid');args.parties.forEach((p,i)=>{if(p.field!==field||p.raid!==raid.name)return;let card=el('div',grid,undefined,'party');el('strong',card,p.name+(p.party_lock?' 🔒':''));if(args.admin&&!p.party_lock)button(card,t.rename,()=>{let n=prompt(t.rename,p.name);if(n)action('rename',{index:i,name:n})});p.slots.forEach((s,j)=>{let blocked=!args.admin||p.party_lock||s.lock||!s.eligible;let node=el('div',card,undefined,'slot'+(blocked?' blocked':''));node.style.borderColor=s.color;node.style.background=s.color+'18';let name=el('strong',node,s.icon+' '+s.name+(s.lock?' 🔒':''));name.style.color=s.color;let detail=el('small',node,(j+1)+'. '+s.job+' · '+s.role);if(s.role_color)detail.style.color=s.role_color;let pos=[i,j];if(!blocked){node.draggable=s.member!==null;node.ondragstart=e=>{source=pos;e.dataTransfer.setData('text/plain',JSON.stringify(pos));e.dataTransfer.effectAllowed='move'};node.ondragover=e=>{e.preventDefault();node.classList.add('target')};node.ondragleave=()=>node.classList.remove('target');node.ondrop=e=>{e.preventDefault();node.classList.remove('target');if(source&&source.join()!=pos.join())action('swap',{first:source,second:pos});source=null};node.onclick=()=>choose(pos,node)}if(args.admin&&!p.party_lock&&!s.lock){let sel=el('select',node);sel.onclick=e=>e.stopPropagation();args.role_options.forEach(r=>{let o=el('option',sel,r.label);o.value=r.id;o.selected=r.id===s.role_id});sel.onchange=()=>action('role',{index:i,slot:j,role:sel.value});let pick=el('select',node);pick.onclick=e=>e.stopPropagation();let hint=el('option',pick,t.assign);hint.value='';let empty=el('option',pick,t.vacant);empty.value='null';args.pool.forEach(m=>{let o=el('option',pick,m.name+' · '+m.job);o.value=m.id});pick.onchange=()=>{if(pick.value)action('assign',{index:i,slot:j,member:pick.value==='null'?null:Number(pick.value)})}}if(args.admin&&!p.party_lock&&s.member!==null){let b=button(node,s.lock?'🔓':'🔒',()=>action('player_lock',{pos}),false);b.onclick=e=>{e.stopPropagation();action('player_lock',{pos})}}});if(args.admin)button(card,p.party_lock?t.unlock:t.lock,()=>action('party_lock',{index:i}));});}}send('streamlit:setFrameHeight',{height:document.documentElement.scrollHeight+12})}
 window.addEventListener('message',e=>{if(e.data.type==='streamlit:render'){args=e.data.args;render()}});new ResizeObserver(()=>send('streamlit:setFrameHeight',{height:document.documentElement.scrollHeight+12})).observe(root);send('streamlit:componentReady',{apiVersion:1});
 </script></body></html>"""
 _board_dir=Path(tempfile.gettempdir())/'thuglife_board_v1'
@@ -116,8 +116,10 @@ def copy_lineup(source,active,leaves,match_date):
             else: seen.add(mid)
     return result
 
+TH.update({'No open matches':'ไม่มีการแข่งขันที่รอยืนยันผล','Save roles':'บันทึกบทบาท','Special role':'บทบาทพิเศษ','Thai name':'ชื่อภาษาไทย','Icon':'สัญลักษณ์','Color':'สี'})
 def tr(value):
  if st.session_state.get('language','English') != 'ไทย' or not isinstance(value,str): return value
+ if value in globals().get('role_meta',{}) and role_meta[value].get('th'): return role_meta[value]['th']
  if value in TH: return TH[value]
  for prefix in ('Role','Player','Lock','Current','New','Change'):
   if value.startswith(prefix+' '): return TH[prefix]+' '+str(tr(value[len(prefix)+1:]))
@@ -179,6 +181,12 @@ db.commit()
 def account(u):
     return db.execute('SELECT username,password,super_admin FROM admin_accounts WHERE username=?', (u,)).fetchone()
 roles = ['Tank', 'Healer', 'DPS', 'CC', 'Dispel', 'Protector', 'Objective', 'Flexible'] + get('custom_roles', [])
+role_meta = get('role_meta', {})
+def member_roles(m):
+    return m.get('roles') or [m.get('role','Flexible')]
+def role_label(r):
+    meta=role_meta.get(r,{})
+    return ((meta.get('icon','★')+' ') if meta.get('special') else '')+tr(r)
 if get('members', None) is None:
     put('members', [dict(id=i, name=f'Demo {i:03}', role=roles[(i - 1) % 7], status='Active', power=i * 37 % 100, pin=None) for i in range(1, 151)])
 # Only assign synthetic classes to existing demo characters; never guess real jobs.
@@ -458,7 +466,7 @@ with st.sidebar:
             st.session_state.pop('member_id',None)
             st.session_state.pop('member_token',None)
             st.rerun()
-    menus = {'Dashboard': ['Overview'], 'Competitions': ['Calendar', 'Match Results', 'Match Attendance'], 'Analytics': ['Match Comparison'], 'Guild Management': ['Members', 'Leave History', 'Role Management'], 'Party Management': ['Guild League Management', 'Lineup History', 'Presets'], 'My Account': ['My Leave'], 'Administration': ['Admin Management', 'Change Password']}
+    menus = {'Dashboard': ['Overview'], 'Competitions': ['Calendar', 'Match Results', 'Match Attendance'], 'Analytics': ['Match Comparison'], 'Guild Management': ['Members', 'Leave History', 'Role Management'], 'Party Management': ['Guild League Management', 'Lineup History'], 'My Account': ['My Leave'], 'Administration': ['Admin Management', 'Change Password']}
     if not admin:
         menus.pop('Administration')
         menus['Guild Management'].remove('Role Management')
@@ -473,17 +481,22 @@ active = [m for m in M if m['status'] == 'Active']
 names = {m['id']: m['name'] for m in M}
 st.title(tr(page))
 
+def display_date(value):
+    try: return date.fromisoformat(str(value)[:10]).strftime('%d/%m/%Y')
+    except ValueError: return str(value)
+def match_label(e):
+    return f"{display_date(e['date'])} {str(e.get('time',''))[:5]} — {e['opponent']}"
 def choose_event():
     if not E:
         st.info(tr('No competitions'))
         return None
-    return st.selectbox(tr('Match'), E, format_func=lambda e: f"{e['date']} {e['time']} — {e['opponent']}", key='ui_62_' + str('Match'))
+    return st.selectbox(tr('Match'), E, format_func=lambda e: match_label(e), key='ui_62_' + str('Match'))
 
 def member_auth():
     return signed_member()
 if page == 'My Dashboard' and member:
     st.subheader(member['name'])
-    st.caption(tr('Role') + ': ' + tr(member['role']))
+    st.caption(tr('Role') + ': ' + ', '.join(role_label(r) for r in member_roles(member)))
     today = datetime.now(timezone(timedelta(hours=7))).date()
     periods = {'1 week':7,'2 weeks':14,'4 weeks':28,'8 weeks':56,'12 weeks':84,'All time':None,'Custom':None}
     a,b,c = st.columns(3)
@@ -523,7 +536,7 @@ if page == 'My Dashboard' and member:
         import pandas as pd
         st.line_chart(pd.DataFrame({tr(metric):daily}).sort_index())
         st.subheader(tr('Match history'))
-        st.dataframe([{tr('Date'):r['date'],tr('Opponent'):r['opponent'],tr('Battlefield'):tr(r['battlefield']),**{tr(k):v for k,v in r['values'].items()}} for r in sorted(records,key=lambda r:r['date'],reverse=True)],use_container_width=True)
+        st.dataframe([{tr('Date'):display_date(r['date']),tr('Opponent'):r['opponent'],tr('Battlefield'):tr(r['battlefield']),**{tr(k):v for k,v in r['values'].items()}} for r in sorted(records,key=lambda r:r['date'],reverse=True)],use_container_width=True)
 elif page == 'Overview':
     a, b, c = st.columns(3)
     a.metric(tr('Active members'), len(active))
@@ -534,11 +547,11 @@ elif page == 'Members':
     if admin:
         with st.form('add'):
             n = st.text_input(tr('Character name'), key='ui_72_' + str('Character name'))
-            r = st.selectbox(tr('Role'), roles, format_func=tr, key='ui_72_' + str('Role'))
+            rr = st.multiselect(tr('Role'), roles, default=['Flexible'], format_func=role_label, key='new_member_roles')
             job = st.selectbox(tr('Job'), ['Unknown job']+JOBS, format_func=tr)
             go = st.form_submit_button(tr('Add member'))
         if go and n.strip() and (not any((m['name'].casefold() == n.casefold() for m in M))):
-            M.append(dict(id=max(names, default=0) + 1, name=n, role=r, job=job, status='Active', power=None, pin=None, joined_date=str(datetime.now(timezone(timedelta(hours=7))).date())))
+            M.append(dict(id=max(names, default=0) + 1, name=n, role=(rr or ['Flexible'])[0], roles=rr or ['Flexible'], job=job, status='Active', power=None, pin=None, joined_date=str(datetime.now(timezone(timedelta(hours=7))).date())))
             put('members', M)
             st.rerun()
         m = st.selectbox(tr('Manage member'), M, format_func=lambda m: m['name'], key='ui_75_' + str('Manage member'))
@@ -547,6 +560,9 @@ elif page == 'Members':
         selected_job=st.selectbox(tr('Job'),job_options,index=job_options.index(m.get('job','Unknown job')),format_func=tr,key=f'job_{m["id"]}')
         if st.button(tr('Update job')):
             m['job']=selected_job; put('members',M); st.rerun()
+        selected_roles=st.multiselect(tr('Role'),roles,default=[r for r in member_roles(m) if r in roles],format_func=role_label,key=f'roles_{m["id"]}')
+        if st.button(tr('Save roles')):
+            m['roles']=selected_roles or ['Flexible']; m['role']=m['roles'][0]; put('members',M); st.rerun()
         status = st.selectbox(tr('Status'), ['Active', 'Inactive', 'Suspended', 'Left', 'Kicked'], format_func=tr, key='ui_75_' + str('Status'))
         reason = st.text_input(tr('Reason'), key='ui_75_' + str('Reason'))
         if st.button(tr('Update status'), key='ui_76_' + str('Update status')):
@@ -565,7 +581,7 @@ elif page == 'Members':
             st.success(tr('PIN reset successfully'))
         st.dataframe(local_rows(get('membership_history', [])))
 elif page == 'Calendar':
-    st.dataframe(local_rows(E))
+    st.dataframe(local_rows([dict(e,date=display_date(e['date']),time=str(e.get('time',''))[:5]) for e in E]))
     if admin:
         with st.form('event'):
             d = st.date_input(tr('Date'), key='ui_83_' + str('Date'))
@@ -683,131 +699,125 @@ elif page == 'Lineup History':
                             with st.expander(p['name'], expanded=True):
                                 class_rows(p['slots'],M)
                                 st.dataframe([{tr('Role'):tr(s['role']),tr('Player'):names.get(s['member'],tr('Vacant')),tr('Locked'):s['lock'],tr('Actual battlefield'):tr(actual.get(s['member'],'—')),tr('Attendance status'):tr(attendance.get(s['member'],'—'))} for s in p['slots']],hide_index=True,use_container_width=True)
-elif page in ['Guild League Management', 'Presets']:
-    P = get('parties', [])
-    presets = get('presets', {})
-    if page == 'Presets':
-        st.write(list(presets))
-        if admin:
-            n = st.text_input(tr('Preset name'), key='ui_117_' + str('Preset name'))
-            if st.button(tr('Save current'), key='ui_118_' + str('Save current')) and n:
-                presets[n] = P
-                put('presets', presets)
-                st.rerun()
-            if presets:
-                n = st.selectbox(tr('Load preset'), list(presets), format_func=tr, key='ui_120_' + str('Load preset'))
-                if st.button(tr('Load'), key='ui_121_' + str('Load')):
-                    put('parties', presets[n])
+elif page == 'Guild League Management':
+    if admin:
+        with st.expander(tr('Create match'), expanded=not E):
+            with st.form('league_create'):
+                d=st.date_input(tr('Date'))
+                t=st.time_input(tr('Time'),time(20))
+                o=st.text_input(tr('Opponent'))
+                go=st.form_submit_button(tr('Create match'))
+            if go:
+                if not o.strip(): st.error(tr('Enter opponent'))
+                else:
+                    eid=max([x['id'] for x in E],default=0)+1
+                    E.append(dict(id=eid,date=str(d),time=str(t),opponent=o.strip()))
+                    put('events',E)
+                    st.session_state['league_match']=eid
                     st.rerun()
-    else:
-        if admin:
-            with st.expander(tr('Create match'), expanded=not E):
-                with st.form('league_create'):
-                    d=st.date_input(tr('Date'))
-                    t=st.time_input(tr('Time'),time(20))
-                    o=st.text_input(tr('Opponent'))
-                    go=st.form_submit_button(tr('Create match'))
-                if go:
-                    if not o.strip(): st.error(tr('Enter opponent'))
-                    else:
-                        eid=max([x['id'] for x in E],default=0)+1
-                        E.append(dict(id=eid,date=str(d),time=str(t),opponent=o.strip()))
-                        put('events',E)
-                        st.session_state['league_match']=eid
-                        st.rerun()
-        if not E:
-            st.info(tr('No competitions')); st.stop()
-        ids=[x['id'] for x in sorted(E,key=lambda x:(x['date'],x['time']),reverse=True)]
-        emap={x['id']:x for x in E}
-        if st.session_state.get('league_match') not in ids: st.session_state['league_match']=ids[0]
-        eid=st.selectbox(tr('Match'),ids,format_func=lambda i:f"{emap[i]['date']} — {emap[i]['opponent']}",key='league_match')
-        e=emap[eid]
-        on_leave={l['member'] for l in L if l['start']<=e['date']<=l['end']}
-        eligible_ids={m['id'] for m in active}-on_leave
-        lineup_key = str(e['id']) if e else None
-        def save_lineup(parties):
-            if lineup_key is None: put('parties',parties)
-            else:
-                lineups = get('match_lineups',{})
-                lineups[lineup_key] = parties
-                put('match_lineups',lineups)
-        P = get('match_lineups',{}).get(lineup_key,[]) if lineup_key else get('parties',[])
-        if admin:
-            sources=get('match_lineups',{})
-            source_ids=[i for i in ids if i!=eid and sources.get(str(i))]
-            if source_ids:
-                with st.expander(tr('Copy lineup from another match')):
-                    src=st.selectbox(tr('Match'),source_ids,format_func=lambda i:f"{emap[i]['date']} — {emap[i]['opponent']}",key='copy_source')
-                    confirm=st.checkbox(tr('Replace current lineup'),key='copy_confirm') if P else True
-                    if st.button(tr('Copy lineup'),disabled=not confirm or any(p.get('party_lock') for p in P)):
-                        copied=copy_lineup(sources[str(src)],active,L,e['date'])
-                        save_lineup(copied); st.rerun()
-            if st.button(tr('Auto Formation'), key='ui_143_' + str('Auto Formation')):
-                P = get('match_lineups',{}).get(lineup_key,[]) if lineup_key else get('parties',[])
-                blocked = {l['member'] for l in L if e and l['start'] <= e['date'] <= l['end']}
-                used = {s['member'] for p in P for s in p['slots'] if s['lock'] or p.get('party_lock') if s['member']}
-                eligible = [m for m in active if m['id'] not in blocked]
-                warnings = []
-                for p in P:
-                    for s in p['slots']:
-                        if (s['lock'] or p.get('party_lock')) and s['member'] is not None and s['member'] not in {m['id'] for m in eligible}:
-                            warnings.append(names.get(s['member'], 'Unknown') + ' locked but unavailable')
-                for s in sorted([s for p in P for s in p['slots'] if not s['lock'] and not p.get('party_lock')], key=lambda s: s['role'] == 'Flexible'):
-                    candidates = [m for m in eligible if m['id'] not in used and (s['role'] == 'Flexible' or m['role'] == s['role'])]
-                    candidates.sort(key=lambda m: m['power'] if m['power'] is not None else -1, reverse=True)
-                    s['member'] = candidates[0]['id'] if candidates else None
-                    if s['member']:
-                        used.add(s['member'])
-                save_lineup(P)
-                st.session_state.warnings = warnings
-        for w in st.session_state.get('warnings', []):
-            st.warning(tr(w))
-        raids=get('board_raids',{}).get(lineup_key,[])
-        for p in P:
-            r=dict(field=p['field'],name=p['raid'])
-            if r not in raids: raids.append(r)
-        revision=hashlib.sha256(json.dumps([P,raids],sort_keys=True).encode()).hexdigest()
-        lookup={m['id']:m for m in M}
-        view=json.loads(json.dumps(P))
-        for p in view:
-            for slot in p['slots']:
-                m=lookup.get(slot['member'],{}); job=m.get('job','Unknown job')
-                icon,color=JOB_STYLE.get(job,('·','#94a3b8'))
-                slot['role_id']=slot['role']
-                slot.update(name=m.get('name',tr('Vacant'))+(' · '+tr('On Leave') if slot['member'] in on_leave else ''),job=tr(job),icon=icon,color=color,eligible=slot['member'] is None or slot['member'] in eligible_ids,role=tr(slot['role']))
-        assigned={s['member'] for p in P for s in p['slots']}
-        pool=[dict(id=m['id'],name=m['name'],job=m.get('job',''),role=tr(m['role'])) for m in active if m['id'] in eligible_ids and m['id'] not in assigned]
-        action=_party_board(role_options=[dict(id=r,label=tr(r)) for r in roles],pool=pool,leave_names=[names.get(i,str(i)) for i in on_leave],parties=view,raids=raids,admin=admin,revision=revision,labels={'Main':tr('Main'),'Secondary':tr('Secondary'),'raid':tr('Raid name'),'party':tr('Party name'),'lock':tr('Lock party'),'unlock':tr('Unlock party'),'rename':tr('Rename'),'vacant':tr('Vacant'),'pool':tr('Unassigned players'),'leave':tr('On Leave'),'search':tr('Search players'),'assign':tr('Assign player')},key=f'board_{eid}',default=None)
-        if admin and isinstance(action,dict) and action.get('nonce')!=st.session_state.get('board_nonce'):
-            st.session_state['board_nonce']=action.get('nonce')
-            try:
-                db.execute('BEGIN IMMEDIATE')
-                fresh=get('match_lineups',{}); current=fresh.get(lineup_key,[])
-                all_raids=get('board_raids',{}); current_raids=all_raids.get(lineup_key,[])
-                for p in current:
-                    r=dict(field=p['field'],name=p['raid'])
-                    if r not in current_raids: current_raids.append(r)
-                if action.get('revision')!=hashlib.sha256(json.dumps([current,current_raids],sort_keys=True).encode()).hexdigest(): raise ValueError('stale')
-                eligible={m['id'] for m in get('members',[]) if m['status']=='Active'}-{l['member'] for l in get('leaves',[]) if l['start']<=e['date']<=l['end']}
-                board_action(current,current_raids,action,eligible,roles)
-                fresh[lineup_key]=current; all_raids[lineup_key]=current_raids
-                put('match_lineups',fresh); put('board_raids',all_raids)
-            except (ValueError,KeyError,IndexError,TypeError):
-                db.rollback(); st.error(tr('Swap blocked'))
-            else:
-                for k in list(st.session_state):
-                    if k.startswith(f'ui_137_{lineup_key}_'): del st.session_state[k]
-                st.rerun()
+    if not E:
+        st.info(tr('No competitions')); st.stop()
+    ids=[x['id'] for x in sorted(E,key=lambda x:(x['date'],x['time']),reverse=True) if not x.get('confirmed')]
+    if not ids:
+        st.info(tr('No open matches')); st.stop()
+    emap={x['id']:x for x in E}
+    if st.session_state.get('league_match') not in ids: st.session_state['league_match']=ids[0]
+    eid=st.selectbox(tr('Match'),ids,format_func=lambda i:match_label(emap[i]),key='league_match')
+    e=emap[eid]
+    on_leave={l['member'] for l in L if l['start']<=e['date']<=l['end']}
+    eligible_ids={m['id'] for m in active}-on_leave
+    lineup_key = str(e['id']) if e else None
+    def save_lineup(parties):
+        if lineup_key is None: put('parties',parties)
+        else:
+            lineups = get('match_lineups',{})
+            lineups[lineup_key] = parties
+            put('match_lineups',lineups)
+    P = get('match_lineups',{}).get(lineup_key,[]) if lineup_key else get('parties',[])
+    if admin:
+        sources=get('match_lineups',{})
+        source_ids=[i for i in emap if i!=eid and sources.get(str(i))]
+        if source_ids:
+            with st.expander(tr('Copy lineup from another match')):
+                src=st.selectbox(tr('Match'),source_ids,format_func=lambda i:match_label(emap[i]),key='copy_source')
+                confirm=st.checkbox(tr('Replace current lineup'),key='copy_confirm') if P else True
+                if st.button(tr('Copy lineup'),disabled=not confirm or any(p.get('party_lock') for p in P)):
+                    copied=copy_lineup(sources[str(src)],active,L,e['date'])
+                    save_lineup(copied); st.rerun()
+        if st.button(tr('Auto Formation'), key='ui_143_' + str('Auto Formation')):
+            P = get('match_lineups',{}).get(lineup_key,[]) if lineup_key else get('parties',[])
+            blocked = {l['member'] for l in L if e and l['start'] <= e['date'] <= l['end']}
+            used = {s['member'] for p in P for s in p['slots'] if s['lock'] or p.get('party_lock') if s['member']}
+            eligible = [m for m in active if m['id'] not in blocked]
+            warnings = []
+            for p in P:
+                for s in p['slots']:
+                    if (s['lock'] or p.get('party_lock')) and s['member'] is not None and s['member'] not in {m['id'] for m in eligible}:
+                        warnings.append(names.get(s['member'], 'Unknown') + ' locked but unavailable')
+            for s in sorted([s for p in P for s in p['slots'] if not s['lock'] and not p.get('party_lock')], key=lambda s: s['role'] == 'Flexible'):
+                candidates = [m for m in eligible if m['id'] not in used and (s['role'] == 'Flexible' or s['role'] in member_roles(m))]
+                candidates.sort(key=lambda m: m['power'] if m['power'] is not None else -1, reverse=True)
+                s['member'] = candidates[0]['id'] if candidates else None
+                if s['member']:
+                    used.add(s['member'])
+            save_lineup(P)
+            st.session_state.warnings = warnings
+    for w in st.session_state.get('warnings', []):
+        st.warning(tr(w))
+    raids=get('board_raids',{}).get(lineup_key,[])
+    for p in P:
+        r=dict(field=p['field'],name=p['raid'])
+        if r not in raids: raids.append(r)
+    revision=hashlib.sha256(json.dumps([P,raids],sort_keys=True).encode()).hexdigest()
+    lookup={m['id']:m for m in M}
+    view=json.loads(json.dumps(P))
+    for p in view:
+        for slot in p['slots']:
+            m=lookup.get(slot['member'],{}); job=m.get('job','Unknown job')
+            icon,color=JOB_STYLE.get(job,('·','#94a3b8'))
+            slot['role_id']=slot['role']
+            slot['role_color']=role_meta.get(slot['role'],{}).get('color') if role_meta.get(slot['role'],{}).get('special') else None
+            slot.update(name=m.get('name',tr('Vacant'))+(' · '+tr('On Leave') if slot['member'] in on_leave else ''),job=tr(job),icon=icon,color=color,eligible=slot['member'] is None or slot['member'] in eligible_ids,role=role_label(slot['role']))
+    assigned={s['member'] for p in P for s in p['slots']}
+    pool=[dict(id=m['id'],name=m['name'],job=m.get('job',''),role=', '.join(role_label(r) for r in member_roles(m))) for m in active if m['id'] in eligible_ids and m['id'] not in assigned]
+    action=_party_board(role_options=[dict(id=r,label=role_label(r)) for r in roles],pool=pool,leave_names=[names.get(i,str(i)) for i in on_leave],parties=view,raids=raids,admin=admin,revision=revision,labels={'Main':tr('Main'),'Secondary':tr('Secondary'),'raid':tr('Raid name'),'party':tr('Party name'),'lock':tr('Lock party'),'unlock':tr('Unlock party'),'rename':tr('Rename'),'vacant':tr('Vacant'),'pool':tr('Unassigned players'),'leave':tr('On Leave'),'search':tr('Search players'),'assign':tr('Assign player')},key=f'board_{eid}',default=None)
+    if admin and isinstance(action,dict) and action.get('nonce')!=st.session_state.get('board_nonce'):
+        st.session_state['board_nonce']=action.get('nonce')
+        try:
+            db.execute('BEGIN IMMEDIATE')
+            fresh=get('match_lineups',{}); current=fresh.get(lineup_key,[])
+            all_raids=get('board_raids',{}); current_raids=all_raids.get(lineup_key,[])
+            for p in current:
+                r=dict(field=p['field'],name=p['raid'])
+                if r not in current_raids: current_raids.append(r)
+            if action.get('revision')!=hashlib.sha256(json.dumps([current,current_raids],sort_keys=True).encode()).hexdigest(): raise ValueError('stale')
+            eligible={m['id'] for m in get('members',[]) if m['status']=='Active'}-{l['member'] for l in get('leaves',[]) if l['start']<=e['date']<=l['end']}
+            board_action(current,current_raids,action,eligible,roles)
+            fresh[lineup_key]=current; all_raids[lineup_key]=current_raids
+            put('match_lineups',fresh); put('board_raids',all_raids)
+        except (ValueError,KeyError,IndexError,TypeError):
+            db.rollback(); st.error(tr('Swap blocked'))
+        else:
+            for k in list(st.session_state):
+                if k.startswith(f'ui_137_{lineup_key}_'): del st.session_state[k]
+            st.rerun()
 elif page == 'Role Management' and admin:
-    st.dataframe([{tr('Role'):tr(r)} for r in roles],hide_index=True,use_container_width=True)
-    with st.form('add_custom_role',clear_on_submit=True):
-        role_name=st.text_input(tr('Role name')).strip()
-        add_role=st.form_submit_button(tr('Add role'))
-    if add_role:
-        if not role_name or len(role_name)>60 or role_name.casefold() in {r.casefold() for r in roles}:
+    st.dataframe([{tr('Role'):role_label(r),tr('Special role'):role_meta.get(r,{}).get('special',False)} for r in roles],hide_index=True,use_container_width=True)
+    target=st.selectbox(tr('Role'),['']+roles,format_func=lambda r:role_label(r) if r else tr('Add role'))
+    meta=role_meta.get(target,{})
+    with st.form('role_editor'):
+        role_name=st.text_input(tr('Role name'),value=target,disabled=bool(target)).strip()
+        thai=st.text_input(tr('Thai name'),value=meta.get('th',TH.get(target,'')))
+        special=st.checkbox(tr('Special role'),value=meta.get('special',False))
+        icon=st.selectbox(tr('Icon'),['★','◆','♛','⚔','✚','🛡','⚑','✦'],index=['★','◆','♛','⚔','✚','🛡','⚑','✦'].index(meta.get('icon','★')))
+        color=st.color_picker(tr('Color'),meta.get('color','#D4AF37'))
+        go=st.form_submit_button(tr('Save roles'))
+    if go:
+        if not role_name or len(role_name)>60 or (not target and role_name.casefold() in {r.casefold() for r in roles}):
             st.error(tr('Invalid or duplicate role'))
         else:
-            put('custom_roles',get('custom_roles',[])+[role_name]); st.rerun()
+            if not target: put('custom_roles',get('custom_roles',[])+[role_name])
+            role_meta[role_name]=dict(th=thai,special=special,icon=icon,color=color); put('role_meta',role_meta); st.rerun()
 elif page == 'Admin Management' and admin:
     rows = db.execute('SELECT username,super_admin FROM admin_accounts ORDER BY super_admin DESC,username').fetchall()
     st.dataframe([{tr('Username'):u,tr('Role'):tr('Super Admin' if owner else 'Admin'),tr('Status'):tr('Protected account' if owner else 'Active')} for u,owner in rows], use_container_width=True, hide_index=True)
