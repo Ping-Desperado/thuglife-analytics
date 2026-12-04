@@ -785,28 +785,54 @@ elif page == 'Guild League Management':
     assigned={s['member'] for p in P for s in p['slots']}
     pool=[dict(id=m['id'],name=m['name'],job=m.get('job',''),role=', '.join(role_label(r) for r in member_roles(m))) for m in active if m['id'] in eligible_ids and m['id'] not in assigned]
     if st.session_state.get('board_error'): st.error(st.session_state.pop('board_error'))
-    action=_party_board(role_options=[dict(id=r,label=role_label(r)) for r in roles],pool=pool,leave_names=[names.get(i,str(i)) for i in on_leave],parties=view,raids=raids,admin=admin,revision=revision,labels={'Main':tr('Main'),'Secondary':tr('Secondary'),'raid':tr('Raid name'),'party':tr('Party name'),'lock':tr('Lock party'),'unlock':tr('Unlock party'),'rename':tr('Rename'),'vacant':tr('Vacant'),'pool':tr('Unassigned players'),'leave':tr('On Leave'),'search':tr('Search players'),'assign':tr('Assign player'),'edit':tr('Edit party'),'save':tr('Save roles')},key=f'board_{eid}',default=None)
-    # Native Streamlit controls provide a reliable alternative to iframe events.
-    if admin:
-        with st.expander('แก้ไข / สลับผู้เล่น (สำรอง)' if st.session_state.get('language')=='ไทย' else 'Edit / swap players (alternative)'):
-            positions=[(i,j) for i,p in enumerate(P) for j,s in enumerate(p['slots']) if not p.get('party_lock') and not s.get('lock')]
-            def pos_label(pos):
-                i,j=pos; p=P[i]; s=p['slots'][j]
-                return f"{tr(p['field'])} / {p['raid']} / {p['name']} / {j+1}: {names.get(s['member'],tr('Vacant'))}"
-            if positions:
-                first=st.selectbox(tr('First slot'),positions,format_func=pos_label,key=f'native_first_{eid}_{revision}')
-                i,j=first; slot=P[i]['slots'][j]
-                chosen=st.multiselect(tr('Role'),roles,default=[r for r in slot.get('roles',[slot['role']]) if r in roles],format_func=role_label,key=f'native_roles_{eid}_{revision}_{i}_{j}')
-                if st.button(tr('Save roles'),key=f'native_role_save_{eid}',disabled=not chosen):
-                    action=dict(op='role',index=i,slot=j,roles=chosen,revision=revision,nonce=secrets.token_hex(16))
-                pick=st.selectbox(tr('Assign player'),[None]+[m['id'] for m in pool],format_func=lambda x:names.get(x,tr('Vacant')),key=f'native_pick_{eid}_{revision}_{i}_{j}')
-                if st.button(tr('Assign player'),key=f'native_assign_{eid}'):
-                    action=dict(op='assign',index=i,slot=j,member=pick,revision=revision,nonce=secrets.token_hex(16))
-                targets=[pos for pos in positions if pos!=first and all(P[a]['slots'][b]['member'] is None or P[a]['slots'][b]['member'] in eligible_ids for a,b in (first,pos))]
-                if targets:
-                    second=st.selectbox(tr('Second slot'),targets,format_func=pos_label,key=f'native_second_{eid}_{revision}_{i}_{j}')
-                    if st.button(tr('Swap'),key=f'native_swap_{eid}'):
-                        action=dict(op='swap',first=first,second=second,revision=revision,nonce=secrets.token_hex(16))
+    action=None
+    TH.update({'Edit slot':'แก้ไขตำแหน่ง','Save changes':'บันทึกการแก้ไข','Move / swap':'ย้าย / สลับ','Keep current player':'คงผู้เล่นเดิม','Select destination':'เลือกตำแหน่งปลายทาง','Add raid':'เพิ่มปาร์ตี้ใหญ่','Add party':'เพิ่มปาร์ตี้ย่อย','Changes saved':'บันทึกสำเร็จ'})
+    def request(op, **data):
+        return dict(op=op,revision=revision,nonce=secrets.token_hex(16),**data)
+    if st.session_state.pop('board_saved',False): st.success(tr('Changes saved'))
+    for field in ('Main','Secondary'):
+        st.subheader(tr(field))
+        if admin:
+            with st.expander(tr('Add raid')):
+                with st.form(f'raid_form_{eid}_{field}'):
+                    rn=st.text_input(tr('Raid name'))
+                    if st.form_submit_button(tr('Add raid')): action=request('raid',field=field,name=rn)
+        for raid in [r for r in raids if r['field']==field]:
+            rn=raid['name']; rk=hashlib.sha256((field+rn).encode()).hexdigest()[:16]
+            st.markdown('**'+rn+'**')
+            if admin:
+                with st.expander(tr('Add party')):
+                    with st.form(f'party_form_{eid}_{rk}'):
+                        pn=st.text_input(tr('Party name'))
+                        if st.form_submit_button(tr('Add party')): action=request('party',field=field,raid=rn,name=pn)
+            group=[(i,p) for i,p in enumerate(P) if p['field']==field and p['raid']==rn]
+            for start in range(0,len(group),3):
+                for col,(i,p) in zip(st.columns(3),group[start:start+3]):
+                    with col:
+                        with st.container(border=True):
+                            st.markdown('**'+p['name']+'**'+(' 🔒' if p.get('party_lock') else ''))
+                            k=f'{eid}_{revision[:16]}_{i}'
+                            if admin and not p.get('party_lock'):
+                                with st.expander(tr('Rename')):
+                                    nn=st.text_input(tr('Party name'),p['name'],key='rename_'+k)
+                                    if st.button(tr('Rename'),key='rename_btn_'+k): action=request('rename',index=i,name=nn)
+                            for j,slot in enumerate(p['slots']):
+                                v=view[i]['slots'][j]; sk=k+'_'+str(j)
+                                st.markdown(f'<div style="border-left:4px solid {v["color"]};background:{v["color"]}18;padding:8px;border-radius:5px"><b style="color:{v["color"]}">{html.escape(v["icon"]+" "+v["name"])}</b> {"🔒" if slot.get("lock") else ""}<br><small>{html.escape(v["job"]+" · "+v["role"])}</small></div>',unsafe_allow_html=True)
+                                if not admin or p.get('party_lock'): continue
+                                if slot['member'] is not None:
+                                    if st.button('🔓' if slot.get('lock') else '🔒',key='pl_'+sk,disabled=not slot.get('lock') and not v['eligible']): action=request('player_lock',pos=[i,j])
+                                if slot.get('lock'): continue
+                                with st.expander(tr('Edit slot')):
+                                    chosen=st.multiselect(tr('Role'),roles,default=[r for r in slot.get('roles',[slot['role']]) if r in roles],format_func=role_label,key='roles_'+sk)
+                                    if st.button(tr('Save roles'),key='sr_'+sk,disabled=not chosen): action=request('role',index=i,slot=j,roles=chosen)
+                                    pick=st.selectbox(tr('Assign player'),['keep',None]+[m['id'] for m in pool],format_func=lambda x:tr('Keep current player') if x=='keep' else names.get(x,tr('Vacant')),key='pick_'+sk)
+                                    if st.button(tr('Assign player'),key='assign_'+sk,disabled=pick=='keep'): action=request('assign',index=i,slot=j,member=pick)
+                                    targets=[(a,b) for a,q in enumerate(P) for b,t in enumerate(q['slots']) if (a,b)!=(i,j) and not q.get('party_lock') and not t.get('lock') and (t['member'] is None or t['member'] in eligible_ids)]
+                                    if v['eligible'] and targets:
+                                        dest=st.selectbox(tr('Select destination'),targets,format_func=lambda pos:f"{P[pos[0]]['name']} / {pos[1]+1}: {names.get(P[pos[0]]['slots'][pos[1]]['member'],tr('Vacant'))}",key='dest_'+sk)
+                                        if st.button(tr('Move / swap'),key='swap_'+sk): action=request('swap',first=[i,j],second=list(dest))
+                            if admin and st.button(tr('Unlock party' if p.get('party_lock') else 'Lock party'),key='party_lock_'+k,use_container_width=True): action=request('party_lock',index=i)
     if admin and isinstance(action,dict) and action.get('nonce')!=st.session_state.get('board_nonce'):
         st.session_state['board_nonce']=action.get('nonce')
         try:
@@ -824,6 +850,7 @@ elif page == 'Guild League Management':
         except (ValueError,KeyError,IndexError,TypeError,sqlite3.Error) as exc:
             db.rollback(); st.session_state['board_error']=tr('Swap blocked')+' ('+str(exc)+')'; st.rerun()
         else:
+            st.session_state['board_saved']=True
             for k in list(st.session_state):
                 if k.startswith(f'ui_137_{lineup_key}_'): del st.session_state[k]
             st.rerun()
