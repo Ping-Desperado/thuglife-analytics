@@ -569,26 +569,79 @@ if not admin and not member:
             st.rerun()
         language_picker()
     st.stop()
+TH.update({'Guild Members':'จัดการสมาชิกกิลด์','Members':'รายชื่อสมาชิก','Party Pairing':'จัดกลุ่มผู้เล่น','Performance Metrics':'กำหนดน้ำหนักบทบาท','Weight (%)':'น้ำหนัก (%)','Lower is better':'ค่าน้อยดีกว่า','Save performance metrics':'บันทึกน้ำหนักบทบาท','Total weight':'น้ำหนักรวม','Weight must total 100%':'น้ำหนักรวมต้องเท่ากับ 100%','Restore defaults':'คืนค่าเริ่มต้น','Weight save failed':'บันทึกน้ำหนักไม่สำเร็จ กรุณาลองใหม่'})
+TH.update({'Party Pairing':'ตี้ประจำ','Member':'สมาชิก','My Account':'บัญชีของฉัน','My Profile':'ข้อมูลส่วนตัว','My Leave':'การลาของฉัน','Overview':'ภาพรวมกิลด์','Calendar':'ปฏิทินการแข่งขัน','Lineup History':'ประวัติการจัดปาร์ตี้','Logout failed; please retry.':'ออกจากระบบไม่สำเร็จ กรุณาลองใหม่'})
+NAV_ICONS={'Dashboard':'dashboard','Competitions':'calendar_month','Match Comparison':'bar_chart','Player Comparison':'group','Guild Management':'settings','Guild League Management':'groups','Admin Management':'admin_panel_settings','My Dashboard':'person','My Lineup':'groups','Member Reporting':'assignment','My Account':'manage_accounts'}
+
+def nav_select(main, sub):
+    st.session_state['ui_42_Menu']=main
+    st.session_state['ui_42_Page']=sub
+    st.session_state.pop('calendar_open',None)
+    st.session_state.pop('calendar_match',None)
+    st.query_params['menu']=main
+    st.query_params['page']=sub
+
 with st.sidebar:
     brand()
-    st.caption(f"{current[0]} — {tr('Super Admin' if current[2] else 'Admin')}" if admin else member['name']+' — Member · '+member.get('job',''))
+    st.caption(f"{current[0]} — {tr('Super Admin' if current[2] else 'Admin')}" if admin else member['name']+' — '+tr('Member')+' · '+member.get('job',''))
     menus = {'Dashboard':['Overview'],'Competitions':['Calendar'],'Match Comparison':['Match Comparison'],'Player Comparison':['Player Comparison']}
     if admin:
-        menus.update({'Guild Management':['Members','Leave History','Role Management','Member Reports','Contact Evaluation','Report Categories','Party Pairing'],'Guild League Management':['Guild League Management','Lineup History'],'Admin Management':['Admin Management','Change Password']})
+        menus.update({'Guild Management':['Members','Party Pairing','Leave History','Role Management','Member Reports','Contact Evaluation','Report Categories'],'Guild League Management':['Guild League Management','Lineup History'],'Admin Management':['Admin Management','Change Password']})
     else:
         menus={'Dashboard':['Overview'],'My Dashboard':['My Dashboard'],'My Lineup':['My Lineup'],**{k:v for k,v in menus.items() if k!='Dashboard'},'Member Reporting':['Report Member','My Submitted Reports','My Behavior History'],'My Account':['My Profile','My Leave']}
-    if st.session_state.get('ui_42_Menu') not in menus: st.session_state['ui_42_Menu']='Dashboard'
-    menu=st.radio(tr('Menu'),list(menus),format_func=tr,key='ui_42_Menu')
-    if st.session_state.get('ui_42_Page') not in menus[menu]: st.session_state['ui_42_Page']=menus[menu][0]
-    page=st.radio(tr('Page'),menus[menu],format_func=tr,key='ui_42_Page') if len(menus[menu])>1 else menus[menu][0]
+    menu=st.session_state.get('ui_42_Menu',st.query_params.get('menu','Dashboard'))
+    if menu not in menus: menu='Dashboard'
+    page=st.session_state.get('ui_42_Page',st.query_params.get('page',menus[menu][0]))
+    if page=='Guild Members': page=st.session_state.get('guild_member_subpage','Members')
+    if page not in menus[menu]: page=menus[menu][0]
+    st.session_state.update(ui_42_Menu=menu,ui_42_Page=page)
+    st.query_params['menu']=menu
+    st.query_params['page']=page
+    st.markdown("""<style>
+    [data-testid="stSidebar"] [class*="st-key-nav_"] {margin:0!important;}
+    [data-testid="stSidebar"] [class*="st-key-nav_"] button {
+        position:relative; display:flex!important; justify-content:flex-start!important;
+        align-items:center!important; text-align:left!important; gap:.55rem!important;
+        border:0!important; border-left:3px solid transparent!important;
+        min-height:38px!important; padding:6px 10px!important; background:transparent;
+    }
+    [data-testid="stSidebar"] [class*="st-key-nav_"] button [data-testid="stMarkdownContainer"] {flex:1; text-align:left!important; justify-content:flex-start!important;}
+    [data-testid="stSidebar"] [class*="st-key-nav_"] button p {text-align:left!important; margin:0!important; line-height:1.35!important;}
+    [data-testid="stSidebar"] [class*="st-key-nav_"] button > div {justify-content:flex-start!important; text-align:left!important;}
+    [data-testid="stSidebar"] [class*="st-key-nav_active_"] button {background:#D4AF3720!important;color:#D4AF37!important;border-left-color:#D4AF37!important;}
+    [data-testid="stSidebar"] [class*="st-key-nav_"] button:hover {background:#D4AF3715;}
+    [data-testid="stSidebar"] [class*="st-key-nav_child_"] button, [data-testid="stSidebar"] [class*="st-key-nav_active_child_"] button {padding-left:34px!important; min-height:36px!important;}
+    [data-testid="stSidebar"] [class*="st-key-nav_parent_"] button::after {content:'▸'; margin-left:auto; color:#94A3B8;}
+    [data-testid="stSidebar"] [class*="st-key-nav_active_parent_"] button::after {content:'▸'; margin-left:auto; color:#D4AF37;}
+    [data-testid="stSidebar"] [class*="st-key-nav_active_open_"] button::after {content:'▾'; margin-left:auto; color:#D4AF37;}
+    [data-testid="stSidebar"] [data-testid="stVerticalBlock"]:has(> [class*="st-key-nav_"]) {gap:4px!important;}
+    </style>""",unsafe_allow_html=True)
+    for i,(main,children) in enumerate(menus.items()):
+        multi=len(children)>1
+        selected=main==menu
+        expanded=selected and not st.session_state.get('nav_collapsed',False)
+        label=tr(main)
+        nav_key=('nav_active_open_' if expanded and multi else 'nav_active_parent_' if selected and multi else 'nav_parent_' if multi else 'nav_active_' if selected else 'nav_main_')+str(i)
+        def choose_main(main=main,children=children,multi=multi):
+            same=st.session_state.get('ui_42_Menu')==main
+            if same and multi:
+                st.session_state['nav_collapsed']=not st.session_state.get('nav_collapsed',False)
+            else:
+                st.session_state['nav_collapsed']=False
+                nav_select(main,children[0])
+        st.button(label,icon=':material/'+NAV_ICONS[main]+':',key=nav_key,use_container_width=True,on_click=choose_main)
+        if multi and expanded:
+            for j,sub in enumerate(children):
+                st.button(tr(sub),key=('nav_active_child_' if page==sub else 'nav_child_')+str(i)+'_'+str(j),use_container_width=True,on_click=nav_select,args=(main,sub))
     st.divider()
     language_picker()
     if st.button(tr('Logout'),use_container_width=True,key='site_logout_btn'):
         try: revoke_session()
         except Exception:
-            st.error('Logout failed; please retry.'); st.stop()
+            st.error(tr('Logout failed; please retry.')); st.stop()
         for k in list(st.session_state.keys()):
             if k not in ('language','browser_command','browser_session_bridge'): st.session_state.pop(k,None)
+        st.query_params.clear()
         st.rerun()
 if menu=='Competitions' and st.session_state.get('calendar_open'):
     page=st.session_state['calendar_open']
@@ -727,7 +780,7 @@ TH.update({
 })
 
 
-TH.update({'Party Pairing':'จัดการกลุ่มผู้เล่น','Group name':'ชื่อกลุ่ม','Group members':'สมาชิกกลุ่ม','Save group':'บันทึกกลุ่ม','Delete group':'ยกเลิกกลุ่ม','Pairing conflict':'กลุ่มผู้เล่นต้องอยู่ปาร์ตี้เดียวกัน','New group':'สร้างกลุ่มใหม่','Group requires 2–5 unique members':'กลุ่มต้องมีสมาชิก 2–5 คนและไม่ซ้ำกลุ่มอื่น'})
+TH.update({'Party Pairing':'ตี้ประจำ','Group name':'ชื่อตี้ประจำ','Group members':'สมาชิกตี้ประจำ','Save group':'บันทึกตี้ประจำ','Delete group':'ยกเลิกตี้ประจำ','Pairing conflict':'สมาชิกตี้ประจำต้องอยู่ปาร์ตี้เดียวกัน','New group':'สร้างตี้ประจำ','Group requires 2–5 unique members':'ตี้ประจำต้องมีสมาชิก 2–5 คนและไม่ซ้ำกับตี้อื่น'})
 
 def pairing_groups():
     return get('party_pairings',[])
@@ -896,7 +949,7 @@ elif page=='Party Pairing' and admin:
     options=[m['id'] for m in M if m['id'] not in taken and (m['status']=='Active' or m['id'] in old.get('members',[]))]
     with st.form('pair_'+str(choice)):
         name=st.text_input(tr('Group name'),value=old.get('name',''))
-        mids=st.multiselect(tr('Group members'),options,default=[m for m in old.get('members',[]) if m in options],format_func=lambda m:lookup[m]['name'],max_selections=5)
+        mids=st.multiselect(tr('Group members'),options,default=[m for m in old.get('members',[]) if m in options],format_func=lambda m:lookup[m]['name'],max_selections=5,placeholder=tr('Group members'))
         submit=st.form_submit_button(tr('Save group'))
     if submit:
         fresh=pairing_groups(); others=[g for g in fresh if g['id']!=choice]
@@ -1047,7 +1100,7 @@ elif page in ('Overview','Player Comparison'):
             streak+=1
         def markup(body): st.markdown(body,unsafe_allow_html=True)
         def navigate(menu_name,page_name,match=None):
-            st.session_state['ui_42_Menu']=menu_name; st.session_state['ui_42_Page']=page_name
+            nav_select(menu_name,page_name); st.session_state['nav_collapsed']=False
             st.session_state.pop('calendar_open',None); st.session_state.pop('calendar_match',None)
             if match is not None:
                 st.session_state['calendar_match']=match
@@ -1785,19 +1838,38 @@ elif page == 'Role Management' and admin:
             role_meta[role_name]=dict(en=english,th=thai); put('role_meta',role_meta); st.rerun()
     if target:
         st.subheader(tr('Performance Metrics'))
-        config=get('power_weights',{})
-        initial=config.get(target,{k:{'weight':v*100,'lower':False} for k,v in DEFAULT_POWER_WEIGHTS.get(target,{}).items()})
-        chosen=st.multiselect(tr('Performance Metrics'),METRICS,default=list(initial),format_func=tr,key='power_metrics_'+target)
+        defaults={k:{'weight':v*100,'lower':k=='Deaths'} for k,v in DEFAULT_POWER_WEIGHTS.get(target,{}).items()}
+        initial=get('power_weights',{}).get(target,defaults)
+        if st.session_state.pop('weight_saved',None)==target:
+            st.success(tr('Saved'))
+        if st.button(tr('Restore defaults'),key='restore_weights_'+target):
+            for k in METRICS:
+                st.session_state['weight_v2_'+target+'_'+k]=float(defaults.get(k,{}).get('weight',0))
+                st.session_state['direction_v2_'+target+'_'+k]=bool(defaults.get(k,{}).get('lower',k=='Deaths'))
         settings={}
-        for k in chosen:
-            a,b=st.columns(2)
-            w=a.number_input(tr(k)+' — Weight (%)',0.0,100.0,float(initial.get(k,{}).get('weight',0)),key='pw_'+target+k)
-            lower=b.checkbox(tr(k)+' — '+tr('Lower is better'),value=initial.get(k,{}).get('lower',k=='Deaths'),key='pd_'+target+k)
+        for k in METRICS:
+            a,b=st.columns([2,1])
+            w=a.number_input(tr(k)+' — '+tr('Weight (%)'),min_value=0.0,max_value=100.0,value=float(initial.get(k,{}).get('weight',0)),step=1.0,key='weight_v2_'+target+'_'+k)
+            lower=b.checkbox(tr('Lower is better'),value=bool(initial.get(k,{}).get('lower',k=='Deaths')),key='direction_v2_'+target+'_'+k)
             settings[k]={'weight':w,'lower':lower}
         total=sum(v['weight'] for v in settings.values())
-        st.caption(f'Total: {total:.1f}% / 100%')
-        if st.button(tr('Save performance metrics'),disabled=not chosen or abs(total-100)>0.00001,key='save_power_'+target):
-            config[target]=settings; put('power_weights',config); st.success(tr('Saved'))
+        valid=abs(total-100)<0.00001
+        st.metric(tr('Total weight'),f'{total:.2f}% / 100%')
+        if not valid: st.warning(tr('Weight must total 100%'))
+        if st.button(tr('Save performance metrics'),key='save_power_v2_'+target,disabled=not valid):
+            try:
+                db.execute('BEGIN IMMEDIATE')
+                actor=account(current[0])
+                if not actor or actor[1]!=st.session_state.get('admin_token'): raise ValueError('Permission denied')
+                config=get('power_weights',{})
+                config[target]=settings
+                put('power_weights',config)
+            except Exception:
+                db.rollback()
+                st.error(tr('Weight save failed'))
+            else:
+                st.session_state['weight_saved']=target
+                st.rerun()
 elif page == 'Admin Management' and admin:
     rows = db.execute('SELECT username,super_admin FROM admin_accounts ORDER BY super_admin DESC,username').fetchall()
     st.dataframe([{tr('Username'):u,tr('Role'):tr('Super Admin' if owner else 'Admin'),tr('Status'):tr('Protected account' if owner else 'Active')} for u,owner in rows], use_container_width=True, hide_index=True)
