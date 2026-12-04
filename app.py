@@ -449,7 +449,7 @@ with st.sidebar:
     st.caption(f"{current[0]} — {tr('Super Admin' if current[2] else 'Admin')}" if admin else member['name']+' — Member · '+member.get('job',''))
     menus = {'Dashboard':['Overview'],'Competitions':['Calendar'],'Match Comparison':['Match Comparison'],'Player Comparison':['Player Comparison']}
     if admin:
-        menus.update({'Guild Management':['Members','Leave History','Role Management','Member Reports','Contact Evaluation','Report Categories'],'Guild League Management':['Guild League Management','Lineup History'],'Admin Management':['Admin Management','Change Password']})
+        menus.update({'Guild Management':['Members','Leave History','Role Management','Member Reports','Contact Evaluation','Report Categories','Party Pairing'],'Guild League Management':['Guild League Management','Lineup History'],'Admin Management':['Admin Management','Change Password']})
     else:
         menus={'Dashboard':['Overview'],'My Dashboard':['My Dashboard'],'My Lineup':['My Lineup'],**{k:v for k,v in menus.items() if k!='Dashboard'},'Member Reporting':['Report Member','My Submitted Reports','My Behavior History'],'My Account':['My Profile','My Leave']}
     if st.session_state.get('ui_42_Menu') not in menus: st.session_state['ui_42_Menu']='Dashboard'
@@ -534,15 +534,103 @@ def show_member_lineup(e, full=False):
 def next_member_events():
     return sorted([e for e in E if not e.get('confirmed') and e['date']>=datetime.now(timezone(timedelta(hours=7))).date().isoformat()],key=lambda e:(e['date'],e.get('time','')))
 
+TH.update({
+    'Eligible': 'มีสิทธิ์ลงสนาม',
+    'Restricted': 'ถูกจำกัดสิทธิ์',
+    'Reported Count': 'จำนวนครั้งที่ถูกรายงาน',
+    'Only approved reports count.': 'นับเฉพาะรายงานที่ได้รับการอนุมัติจากผู้ดูแลระบบ',
+    'Main Field restricted. Verified recovery: {recovery}/2.': 'ถูกจำกัดสิทธิ์สนามหลัก ผ่านการประเมินเพื่อคืนสิทธิ์ {recovery}/2 นัด',
+})
+
+
+TH.update({'Party Pairing':'จัดการกลุ่มผู้เล่น','Group name':'ชื่อกลุ่ม','Group members':'สมาชิกกลุ่ม','Save group':'บันทึกกลุ่ม','Delete group':'ยกเลิกกลุ่ม','Pairing conflict':'กลุ่มผู้เล่นต้องอยู่ปาร์ตี้เดียวกัน','New group':'สร้างกลุ่มใหม่','Group requires 2–5 unique members':'กลุ่มต้องมีสมาชิก 2–5 คนและไม่ซ้ำกลุ่มอื่น'})
+
+def pairing_groups():
+    return get('party_pairings',[])
+
+def pairing_issues(parties, groups, eligible, restricted):
+    locations={s['member']:i for i,p in enumerate(parties) for s in p['slots'] if s['member'] is not None}
+    issues=set()
+    for g in groups:
+        mids=set(g['members']) & set(eligible)
+        placed=mids & locations.keys()
+        if placed and (placed!=mids or len({locations[m] for m in placed})!=1 or (mids & restricted and any(parties[locations[m]]['field']=='Main' for m in placed))): issues.add(g['id'])
+    return issues
+
+def paired_action(parties, raids, action, eligible, roles, groups, restricted):
+    op=action['op']; loc={s['member']:(i,j) for i,p in enumerate(parties) for j,s in enumerate(p['slots']) if s['member'] is not None}
+    if op in ('swap','assign'):
+        dst=tuple(action['second']) if op=='swap' else (action['index'],action['slot'])
+        target=parties[dst[0]]['slots'][dst[1]]['member']
+        mid=parties[action['first'][0]]['slots'][action['first'][1]]['member'] if op=='swap' else action['member']
+        g=next((g for g in groups if mid is not None and mid in g['members']),None)
+        if g and len(set(g['members']) & eligible)>1 and (mid not in loc or loc[mid][0]!=dst[0]):
+            mids=[m for m in g['members'] if m in eligible]; dest=parties[dst[0]]
+            if dest.get('party_lock') or (dest['field']=='Main' and set(mids)&restricted): raise ValueError('Pairing conflict')
+            if target is not None: raise ValueError('Move paired group to vacant slots')
+            for m in mids:
+                if m in loc:
+                    i,j=loc[m]
+                    if parties[i].get('party_lock') or parties[i]['slots'][j].get('lock'): raise ValueError('locked')
+            free=[j for j,t in enumerate(dest['slots']) if not t.get('lock') and (t['member'] is None or t['member'] in mids)]
+            if len(free)<len(mids) or dst[1] not in free: raise ValueError('Not enough vacant slots for group')
+            for m in mids:
+                if m in loc: i,j=loc[m]; parties[i]['slots'][j]['member']=None
+            free.remove(dst[1]); free.insert(0,dst[1]); mids.remove(mid); mids.insert(0,mid)
+            for m,j in zip(mids,free): dest['slots'][j]['member']=m
+            return
+        if op=='assign' and mid is None and target is not None:
+            g=next((g for g in groups if target in g['members']),None)
+            if g:
+                for m in g['members']:
+                    if m in loc:
+                        i,j=loc[m]
+                        if parties[i].get('party_lock') or parties[i]['slots'][j].get('lock'): raise ValueError('locked')
+                for m in g['members']:
+                    if m in loc: i,j=loc[m]; parties[i]['slots'][j]['member']=None
+                return
+    board_action(parties,raids,action,eligible,roles)
+
+def place_pairs(parties, groups, eligible, restricted, member_map):
+    used={s['member'] for p in parties for s in p['slots'] if s['member'] is not None}
+    reserved=set()
+    for g in groups:
+        mids=[m for m in g['members'] if m in eligible]; reserved.update(mids)
+        anchors={i for i,p in enumerate(parties) for s in p['slots'] if s['member'] in mids}
+        if len(anchors)>1: raise ValueError('Pairing conflict: '+g['name'])
+        missing=[m for m in mids if m not in used]
+        if not missing: continue
+        for i,p in enumerate(parties):
+            if anchors and i not in anchors or p.get('party_lock') or (p['field']=='Main' and set(mids)&restricted): continue
+            free=[s for s in p['slots'] if s['member'] is None and not s.get('lock')]
+            if len(free)<len(missing): continue
+            # Match role requirements first; never split the group.
+            def fit(todo, slots):
+                if not todo: return []
+                m=todo[0]
+                for j,t in enumerate(slots):
+                    if all(r=='Flexible' or r in member_roles(member_map[m]) for r in t.get('roles',[t['role']])):
+                        rest=fit(todo[1:],slots[:j]+slots[j+1:])
+                        if rest is not None: return [(m,t)]+rest
+                return None
+            plan=fit(missing,free)
+            if plan is None: continue
+            for m,t in plan: t['member']=m; used.add(m)
+            break
+        else:
+            if anchors: raise ValueError('Pairing conflict: '+g['name'])
+    return used | reserved
+
 def behavior_summary(mid):
     streak,blocked,recovery=discipline(mid)
+    approved_count=sum(r.get('target')==mid and r.get('status')=='Approved' for r in get('member_reports',[]))
     st.subheader(tr('Battlefield Eligibility'))
     a,b,c=st.columns(3)
-    a.metric(tr('Main Field'),'Restricted' if blocked else 'Eligible')
-    b.metric(tr('Secondary Field'),'Eligible')
-    c.metric(tr('Consecutive contact reports'),streak)
-    if blocked: st.warning(f'Main Field restricted. Verified recovery: {recovery}/2.')
-    st.caption('Only approved reports count. Unassessed matches do not establish normal behavior.')
+    a.metric(tr('Main Field'),tr('Restricted' if blocked else 'Eligible'))
+    b.metric(tr('Secondary Field'),tr('Eligible'))
+    c.metric(tr('Reported Count'),approved_count)
+    if blocked: st.warning(tr('Main Field restricted. Verified recovery: {recovery}/2.').format(recovery=recovery))
+    st.caption(tr('Only approved reports count.'))
 
 def report_write(transform):
     try:
@@ -614,6 +702,25 @@ elif page=='Member Reports' and admin:
                     def review(rows):
                         x=next(x for x in rows if x['id']==r['id']); x.setdefault('audit',[]).append(dict(status=x['status'],decision=x.get('public_decision',''),at=datetime.now(timezone.utc).isoformat(),reviewer=current[0])); x.update(status=status,public_summary=summary,public_decision=decision,decision=decision,reviewer=current[0])
                     report_write(review); st.rerun()
+elif page=='Party Pairing' and admin:
+    groups=pairing_groups(); lookup={m['id']:m for m in M}
+    for g in groups:
+        st.write('🔗 '+g['name']+' — '+', '.join(lookup.get(m,{}).get('name',str(m)) for m in g['members']))
+    choice=st.selectbox(tr('Group name'),['']+[g['id'] for g in groups],format_func=lambda k:next((g['name'] for g in groups if g['id']==k),tr('New group')))
+    old=next((g for g in groups if g['id']==choice),{})
+    taken={m for g in groups if g['id']!=choice for m in g['members']}
+    options=[m['id'] for m in M if m['id'] not in taken and (m['status']=='Active' or m['id'] in old.get('members',[]))]
+    with st.form('pair_'+str(choice)):
+        name=st.text_input(tr('Group name'),value=old.get('name',''))
+        mids=st.multiselect(tr('Group members'),options,default=[m for m in old.get('members',[]) if m in options],format_func=lambda m:lookup[m]['name'],max_selections=5)
+        submit=st.form_submit_button(tr('Save group'))
+    if submit:
+        fresh=pairing_groups(); others=[g for g in fresh if g['id']!=choice]
+        if not name.strip() or not 2<=len(mids)<=5 or set(mids)&{m for g in others for m in g['members']}: st.error(tr('Group requires 2–5 unique members'))
+        else:
+            put('party_pairings',others+[dict(id=choice or secrets.token_hex(8),name=name.strip(),members=mids)]); st.rerun()
+    if choice and st.button(tr('Delete group')):
+        put('party_pairings',[g for g in pairing_groups() if g['id']!=choice]); st.rerun()
 elif page=='Report Categories' and admin:
     cats=get('report_categories',REPORT_CATEGORIES)
     labels=get('report_category_labels',{})
@@ -672,7 +779,6 @@ elif page in ('My Lineup','Competition Details'):
 elif page == 'My Dashboard' and member:
     st.subheader(member['name'])
     behavior_summary(member['id'])
-    st.caption('Approved reports: '+str(sum(r['target']==member['id'] and r['status']=='Approved' for r in get('member_reports',[]))))
     upcoming=next_member_events()
     if upcoming:
         with st.container(border=True):
@@ -860,6 +966,9 @@ elif page == 'Members':
             put('members', M)
             st.rerun()
         m = st.selectbox(tr('Manage member'), M, format_func=lambda m: m['name'], key='ui_75_' + str('Manage member'))
+        if m is None:
+            st.info('ยังไม่มีสมาชิก กรุณาเพิ่มสมาชิกก่อน' if st.session_state.get('language', 'ไทย') in ('th', 'ไทย') else 'No members yet. Please add a member first.')
+            st.stop()
         behavior_summary(m['id'])
         job_options=['Unknown job']+JOBS
         if m.get('job','Unknown job') not in job_options: job_options.append(m['job'])
@@ -1137,6 +1246,7 @@ elif page == 'Match Results':
             complete=st.checkbox('Verify all player statistics are complete',key=f'complete_{eid}')
             if st.button(tr('Confirm & Lock'),disabled=not complete,key=f'confirm_match_{eid}'):
                 if 'score' not in e or not all(r['Thuglife'] and r[e['opponent']] for r in counts): st.error('Save score and import all four datasets first')
+                elif pairing_issues(get('match_lineups',{}).get(str(eid),[]),pairing_groups(),{m['id'] for m in M if m['status']=='Active'}-{l['member'] for l in L if l['start']<=e['date']<=l['end']},restricted_members()): st.error(tr('Pairing conflict'))
                 else:
                     sync_totals()
                     e['attendance']=build_attendance(e,M,L,own,get('membership_history',[]))
@@ -1227,7 +1337,9 @@ elif page == 'Guild League Management':
     on_leave={l['member'] for l in L if l['start']<=e['date']<=l['end']}
     eligible_ids={m['id'] for m in active}-on_leave
     lineup_key = str(e['id']) if e else None
+    def pair_errors(parties): return pairing_issues(parties,pairing_groups(),eligible_ids,restricted_members())
     def save_lineup(parties):
+        if pair_errors(parties): st.error(tr('Pairing conflict')); st.stop()
         if main_violations(parties):
             st.error('Main Field restriction: remove restricted members first.'); st.stop()
         if lineup_key is None: put('parties',parties)
@@ -1270,10 +1382,11 @@ elif page == 'Guild League Management':
             u=urlsplit(webhook)
             valid=u.scheme=='https' and u.netloc=='discord.com' and bool(re.fullmatch(r'/api/webhooks/[0-9]+/[A-Za-z0-9_-]+',u.path)) and not u.query and not u.fragment
             if not valid: st.info('Configure DISCORD_WEBHOOK_URL in server secrets.')
+            if pair_errors(P): st.error(tr('Pairing conflict'))
             if main_violations(P): st.error('Restricted members assigned to Main Field. Correct lineup before publishing.')
-            if st.button('Publish Full Lineup to Discord' if full or not previous else f'Publish Changes to Discord ({len(changed)})',key=f'discord_send_{eid}',disabled=bool(main_violations(P)) or not valid or not after and not before or not (changed or full)):
+            if st.button('Publish Full Lineup to Discord' if full or not previous else f'Publish Changes to Discord ({len(changed)})',key=f'discord_send_{eid}',disabled=bool(pair_errors(P)) or bool(main_violations(P)) or not valid or not after and not before or not (changed or full)):
                 fresh=get('match_lineups',{}).get(lineup_key,[])
-                if main_violations(fresh) or snapshot(fresh)!=after or not any(x['id']==eid and not x.get('confirmed') for x in get('events',[])):
+                if pair_errors(fresh) or main_violations(fresh) or snapshot(fresh)!=after or not any(x['id']==eid and not x.get('confirmed') for x in get('events',[])):
                     st.error('Lineup changed or match locked. Reload before publishing.')
                 elif get('discord_publications',{}).get(lineup_key,{})!=previous:
                     st.error('Publication changed. Reload before publishing.')
@@ -1339,7 +1452,14 @@ elif page == 'Guild League Management':
                     if (s['lock'] or p.get('party_lock')) and s['member'] is not None and s['member'] not in {m['id'] for m in eligible}:
                         warnings.append(names.get(s['member'], 'Unknown') + ' locked but unavailable')
             restricted=restricted_members()
-            for p,s in sorted([(p,s) for p in P for s in p['slots'] if not s['lock'] and not p.get('party_lock')], key=lambda pair: pair[1]['role'] == 'Flexible'):
+            for p in P:
+                for slot in p['slots']:
+                    if not p.get('party_lock') and not slot.get('lock'): slot['member']=None
+            try:
+                used=place_pairs(P,pairing_groups(),{m['id'] for m in eligible},restricted,{m['id']:m for m in eligible})
+            except ValueError as exc:
+                st.error(str(exc)); st.stop()
+            for p,s in sorted([(p,s) for p in P for s in p['slots'] if not s['lock'] and not p.get('party_lock') and s['member'] is None], key=lambda pair: pair[1]['role'] == 'Flexible'):
                 candidates = [m for m in eligible if m['id'] not in used and (p['field']!='Main' or m['id'] not in restricted) and (all(r=='Flexible' or r in member_roles(m) for r in s.get('roles',[s['role']])))]
                 candidates.sort(key=lambda m: m['power'] if m['power'] is not None else -1, reverse=True)
                 s['member'] = candidates[0]['id'] if candidates else None
@@ -1369,7 +1489,7 @@ elif page == 'Guild League Management':
             slot['power']=weekly_score(slot['member'],slot.get('roles',[slot['role']]),p['field'])
             slot['role_id']=slot['role']
             slot['role_color']=None
-            slot.update(name=m.get('name',tr('Vacant'))+(' · '+tr('On Leave') if slot['member'] in on_leave else ''),job=tr(job),icon=icon,color=color,eligible=slot['member'] is None or slot['member'] in eligible_ids,role=' · '.join(role_label(r) for r in slot.get('roles',[slot['role']])))
+            slot.update(name=m.get('name',tr('Vacant'))+next((' 🔗 '+g['name'] for g in pairing_groups() if slot['member'] in g['members']),'')+(' · '+tr('On Leave') if slot['member'] in on_leave else ''),job=tr(job),icon=icon,color=color,eligible=slot['member'] is None or slot['member'] in eligible_ids,role=' · '.join(role_label(r) for r in slot.get('roles',[slot['role']])))
     assigned={s['member'] for p in P for s in p['slots']}
     pool=[dict(id=m['id'],name=m['name'],job=m.get('job',''),role=', '.join(role_label(r) for r in member_roles(m))) for m in active if m['id'] in eligible_ids and m['id'] not in assigned]
     if st.session_state.get('board_error'): st.error(st.session_state.pop('board_error'))
@@ -1402,7 +1522,10 @@ elif page == 'Guild League Management':
             if action.get('revision')!=hashlib.sha256(json.dumps([current,current_raids],sort_keys=True).encode()).hexdigest(): raise ValueError('stale')
             eligible={m['id'] for m in get('members',[]) if m['status']=='Active'}-{l['member'] for l in get('leaves',[]) if l['start']<=e['date']<=l['end']}
             before_violations=main_violations(current)
-            board_action(current,current_raids,action,eligible,roles)
+            groups=pairing_groups(); restricted=restricted_members()
+            before_pairs=pairing_issues(current,groups,eligible,restricted)
+            paired_action(current,current_raids,action,eligible,roles,groups,restricted)
+            if pairing_issues(current,groups,eligible,restricted)-before_pairs: raise ValueError(tr('Pairing conflict'))
             if main_violations(current)-before_violations: raise ValueError("Main Field restricted")
             fresh[lineup_key]=current; all_raids[lineup_key]=current_raids
             db.executemany('INSERT OR REPLACE INTO state VALUES (?,?)', [('match_lineups',json.dumps(fresh,ensure_ascii=False)),('board_raids',json.dumps(all_raids,ensure_ascii=False))]); db.commit()
