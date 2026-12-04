@@ -65,7 +65,7 @@ _party_board=components.declare_component('thuglife_party_board_v2',path=str(_bo
 def board_action(parties, raids, action, eligible, roles=None):
     op=action['op']
     if op=='swap': swap_players(parties,tuple(action['first']),tuple(action['second']),eligible)
-    elif op in ('role','assign','rename'):
+    elif op in ('role','assign','rename','edit'):
         p=parties[action['index']]
         if p.get('party_lock'): raise ValueError('locked')
         if op=='rename':
@@ -75,13 +75,22 @@ def board_action(parties, raids, action, eligible, roles=None):
         else:
             slot=p['slots'][action['slot']]
             if slot.get('lock'): raise ValueError('locked')
-            if op=='role':
+            if op=='edit':
+                selected=action.get('roles',[]) or ['Flexible']
+                if any(r not in (roles or []) for r in selected): raise ValueError('role')
+                mid=action.get('member','keep')
+                if mid!='keep' and mid is not None and (mid not in eligible or any(t is not slot and t['member']==mid for q in parties for t in q['slots'])): raise ValueError('unavailable')
+                if mid=='keep' and slot['member'] is not None and slot['member'] not in eligible: raise ValueError('unavailable')
+                slot['roles']=list(dict.fromkeys(selected)); slot['role']=slot['roles'][0]
+                if mid!='keep': slot['member']=mid
+            elif op=='role':
                 selected=action.get('roles',[action.get('role')])
-                if not selected or any(r not in (roles or []) for r in selected): raise ValueError('role')
+                if any(r not in (roles or []) for r in selected): raise ValueError('role')
+                selected=selected or ['Flexible']
                 slot['roles']=list(dict.fromkeys(selected)); slot['role']=slot['roles'][0]
             else:
                 mid=action['member']
-                if mid is not None and (mid not in eligible or any(t['member']==mid for q in parties for t in q['slots'])): raise ValueError('unavailable')
+                if mid is not None and (mid not in eligible or any(t is not slot and t['member']==mid for q in parties for t in q['slots'])): raise ValueError('unavailable')
                 slot['member']=mid
     elif op=='party_lock':
         p=parties[action['index']]; p['party_lock']=not p.get('party_lock',False)
@@ -790,6 +799,15 @@ elif page == 'Guild League Management':
     def request(op, **data):
         return dict(op=op,revision=revision,nonce=secrets.token_hex(16),**data)
     if st.session_state.pop('board_saved',False): st.success(tr('Changes saved'))
+    TH.update({'Select / move':'เลือก / ย้าย','Cancel selection':'ยกเลิกการเลือก','Selected source':'ต้นทางที่เลือก','Save slot':'บันทึกตำแหน่ง','Remove player':'นำผู้เล่นออก','No role / Flexible':'ไม่กำหนดหน้าที่','Choose unassigned player':'เลือกสมาชิกที่ยังไม่มีทีม'})
+    selection_key=f'board_selection_{eid}_{revision}'
+    source=st.session_state.get(selection_key)
+    if admin:
+        st.caption(tr('Unassigned players')+f': {len(pool)}')
+        if source is not None:
+            st.info(tr('Selected source')+': '+P[source[0]]['name']+' / '+str(source[1]+1))
+            if st.button(tr('Cancel selection'),key='cancel_'+selection_key):
+                st.session_state.pop(selection_key,None); st.rerun()
     for field in ('Main','Secondary'):
         st.subheader(tr(field))
         if admin:
@@ -823,20 +841,26 @@ elif page == 'Guild League Management':
                                 if slot['member'] is not None:
                                     if st.button('🔓' if slot.get('lock') else '🔒',key='pl_'+sk,disabled=not slot.get('lock') and not v['eligible']): action=request('player_lock',pos=[i,j])
                                 if slot.get('lock'): continue
+                                if v['eligible'] and st.button(tr('Select / move'),key='move_'+sk,use_container_width=True):
+                                    if source is None:
+                                        st.session_state[selection_key]=(i,j); st.rerun()
+                                    elif source==(i,j):
+                                        st.session_state.pop(selection_key,None); st.rerun()
+                                    else:
+                                        action=request('swap',first=list(source),second=[i,j])
                                 with st.expander(tr('Edit slot')):
-                                    chosen=st.multiselect(tr('Role'),roles,default=[r for r in slot.get('roles',[slot['role']]) if r in roles],format_func=role_label,key='roles_'+sk)
-                                    if st.button(tr('Save roles'),key='sr_'+sk,disabled=not chosen): action=request('role',index=i,slot=j,roles=chosen)
-                                    pick=st.selectbox(tr('Assign player'),['keep',None]+[m['id'] for m in pool],format_func=lambda x:tr('Keep current player') if x=='keep' else names.get(x,tr('Vacant')),key='pick_'+sk)
-                                    if st.button(tr('Assign player'),key='assign_'+sk,disabled=pick=='keep'): action=request('assign',index=i,slot=j,member=pick)
-                                    targets=[(a,b) for a,q in enumerate(P) for b,t in enumerate(q['slots']) if (a,b)!=(i,j) and not q.get('party_lock') and not t.get('lock') and (t['member'] is None or t['member'] in eligible_ids)]
-                                    if v['eligible'] and targets:
-                                        dest=st.selectbox(tr('Select destination'),targets,format_func=lambda pos:f"{P[pos[0]]['name']} / {pos[1]+1}: {names.get(P[pos[0]]['slots'][pos[1]]['member'],tr('Vacant'))}",key='dest_'+sk)
-                                        if st.button(tr('Move / swap'),key='swap_'+sk): action=request('swap',first=[i,j],second=list(dest))
+                                    with st.form('edit_'+sk):
+                                        chosen=st.multiselect(tr('Role'),roles,default=[r for r in slot.get('roles',[slot['role']]) if r in roles],format_func=role_label,key='roles_'+sk)
+                                        options=['keep',None]+[m['id'] for m in pool]
+                                        pick=st.selectbox(tr('Assign player'),options,format_func=lambda x:tr('Keep current player') if x=='keep' else names.get(x,tr('Vacant')),key='pick_'+sk)
+                                        if st.form_submit_button(tr('Save slot')):
+                                            action=request('edit',index=i,slot=j,roles=chosen,member=pick)
                             if admin and st.button(tr('Unlock party' if p.get('party_lock') else 'Lock party'),key='party_lock_'+k,use_container_width=True): action=request('party_lock',index=i)
     if admin and isinstance(action,dict) and action.get('nonce')!=st.session_state.get('board_nonce'):
         st.session_state['board_nonce']=action.get('nonce')
         try:
             db.execute('BEGIN IMMEDIATE')
+            if not any(x['id']==eid and not x.get('confirmed') for x in get('events',[])): raise ValueError('match confirmed')
             fresh=get('match_lineups',{}); current=fresh.get(lineup_key,[])
             all_raids=get('board_raids',{}); current_raids=all_raids.get(lineup_key,[])
             for p in current:
@@ -850,6 +874,7 @@ elif page == 'Guild League Management':
         except (ValueError,KeyError,IndexError,TypeError,sqlite3.Error) as exc:
             db.rollback(); st.session_state['board_error']=tr('Swap blocked')+' ('+str(exc)+')'; st.rerun()
         else:
+            st.session_state.pop(selection_key,None)
             st.session_state['board_saved']=True
             for k in list(st.session_state):
                 if k.startswith(f'ui_137_{lineup_key}_'): del st.session_state[k]
