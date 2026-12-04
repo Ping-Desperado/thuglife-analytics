@@ -191,6 +191,8 @@ def copy_lineup(source,active,leaves,match_date):
 TH.update({'English name':'ชื่อภาษาอังกฤษ','Role Code':'รหัสบทบาท','Both language names are required':'กรุณาระบุชื่อทั้งสองภาษา','No open matches':'ไม่มีการแข่งขันที่รอยืนยันผล','Save roles':'บันทึกบทบาท','Thai name':'ชื่อภาษาไทย','Icon':'สัญลักษณ์','Color':'สี'})
 TH.update({'Dashboard': 'ภาพรวมกิลด์', 'My Dashboard': 'ภาพรวมส่วนตัว', 'My Lineup': 'ปาร์ตี้ของฉัน', 'Match Comparison': 'เปรียบเทียบผลการแข่งขัน', 'Player Comparison': 'เปรียบเทียบผู้เล่น', 'Member Reports': 'รายงานพฤติกรรมสมาชิก', 'Report Categories': 'ประเภทการรายงาน', 'Report Member': 'รายงานสมาชิก', 'My Submitted Reports': 'ประวัติการส่งรายงาน', 'My Behavior History': 'ประวัติการถูกรายงาน', 'Member Reporting': 'ระบบรายงานสมาชิก', 'Contact Evaluation': 'ประเมินการตอบสนอง', 'Battlefield Eligibility': 'สิทธิ์การลงสนาม', 'Main Field Restricted': 'ถูกจำกัดสิทธิ์สนามหลัก', 'Main Field': 'สนามหลัก', 'Secondary Field': 'สนามรอง', 'Approved': 'อนุมัติแล้ว', 'Rejected': 'ปฏิเสธแล้ว', 'Pending': 'รอตรวจสอบ', 'Difficult to Contact': 'ติดตามยาก', 'AFK': 'ไม่ควบคุมตัวละคร', 'Late Attendance': 'เข้าร่วมล่าช้า', 'No Show': 'ไม่เข้าร่วมโดยไม่แจ้ง', 'Disobey Orders': 'ไม่ปฏิบัติตามคำสั่ง', 'Abandon Party': 'ออกจากปาร์ตี้', 'Abandon Battlefield': 'ออกจากสนาม', 'Toxic Behavior': 'พฤติกรรมไม่เหมาะสม', 'Lack of Cooperation': 'ไม่ให้ความร่วมมือ', 'Other': 'อื่น ๆ', 'Main Damage': 'ดาเมจหลัก', 'Main Damage Support': 'สนับสนุนดาเมจหลัก', 'Secondary Support': 'สนับสนุนแนวรอง', 'CC Support': 'สนับสนุนการควบคุมศัตรู', 'DPS Support': 'สนับสนุนการโจมตี', 'Boss Focus': 'เน้นโจมตีบอส', 'Tower Damage': 'เน้นโจมตีป้อม', 'Objective Control': 'ควบคุมเป้าหมาย', 'Back to Calendar': 'กลับสู่ปฏิทิน', 'Guild Name': 'ชื่อกิลด์', 'Consecutive contact reports': 'รายงานติดตามยากติดต่อกัน', 'Field': 'สนาม', 'Reported member': 'สมาชิกที่ถูกรายงาน', 'Competition': 'การแข่งขัน', 'Category': 'ประเภท', 'Incident details': 'รายละเอียดเหตุการณ์', 'Evidence (optional)': 'หลักฐาน (ไม่บังคับ)', 'Submit Report': 'ส่งรายงาน', 'Awaiting Lineup Assignment': 'รอจัดปาร์ตี้', 'Total categories': 'ประเภททั้งหมด', 'Inactive': 'ไม่ใช้งาน', 'Manage category': 'จัดการประเภท', 'Select category': 'เลือกประเภท', 'Category name': 'ชื่อประเภท', 'Save category': 'บันทึกประเภท', 'Decision': 'ผลการพิจารณา', 'Save decision': 'บันทึกผลการพิจารณา', 'Save evaluation': 'บันทึกการประเมิน', 'My Next Competition': 'การแข่งขันครั้งถัดไปของฉัน', 'Competition Type': 'ประเภทการแข่งขัน', 'Head-to-Head Statistics': 'เปรียบเทียบสถิติโดยตรง', 'Radar Comparison': 'กราฟเรดาร์เปรียบเทียบ', 'Performance Trend': 'แนวโน้มผลงาน', 'Attendance Comparison': 'เปรียบเทียบการเข้าร่วม', 'Guild Overview': 'ภาพรวมกิลด์', 'Recent Form': 'ผลงานล่าสุด', 'Next Competition': 'การแข่งขันครั้งถัดไป', 'Class Distribution': 'สัดส่วนอาชีพ', 'Player Ranking': 'อันดับผู้เล่น', 'Ranking metric': 'ตัวชี้วัดการจัดอันดับ', 'Compare Players': 'เปรียบเทียบผู้เล่น', 'Recent Competitions': 'การแข่งขันล่าสุด', 'View All Competitions': 'ดูการแข่งขันทั้งหมด', 'Attendance Overview': 'ภาพรวมการเข้าร่วม', 'Attendance Trend': 'แนวโน้มการเข้าร่วม', 'Statistics': 'สถิติ', 'Matches Played': 'จำนวนการแข่งขัน', 'Player Power': 'คะแนนพลังผู้เล่น', 'Create Match': 'สร้างการแข่งขัน', 'Guild Performance Radar': 'กราฟเรดาร์ผลงานกิลด์', 'Import summary': 'สรุปการนำเข้าข้อมูล', 'Match score': 'คะแนนการแข่งขัน', 'Import player statistics': 'นำเข้าสถิติผู้เล่น', 'Guild': 'กิลด์', 'Input method': 'วิธีนำเข้าข้อมูล', 'Confirm & Lock': 'ยืนยันและล็อกข้อมูล', 'Save score': 'บันทึกคะแนน', 'Save player': 'บันทึกผู้เล่น', 'Select file': 'เลือกไฟล์', 'Paste data including column headers': 'วางข้อมูลพร้อมหัวตาราง', 'Import statistics': 'นำเข้าสถิติ', 'Imported successfully': 'นำเข้าสำเร็จ', 'Republish full lineup': 'ประกาศรายชื่อทั้งหมดอีกครั้ง', 'Lineup History': 'ประวัติการจัดปาร์ตี้', 'Assigned Role': 'หน้าที่ที่ได้รับมอบหมาย', 'Party Role': 'หน้าที่ปาร์ตี้', 'View Competition': 'ดูการแข่งขัน', 'No upcoming competition': 'ไม่มีการแข่งขันที่กำลังจะมาถึง', 'No upcoming competitions': 'ไม่มีการแข่งขันที่กำลังจะมาถึง', 'No scheduled competitions': 'ไม่มีการแข่งขันตามกำหนด', 'No confirmed matches': 'ไม่มีการแข่งขันที่ยืนยันแล้ว', 'At least two players required': 'ต้องมีผู้เล่นอย่างน้อยสองคน', 'Request reconsideration': 'ขอพิจารณาใหม่', 'Submit explanation': 'ส่งคำชี้แจง', 'Additional evidence / reconsideration': 'หลักฐานเพิ่มเติม / ขอพิจารณาใหม่', 'Your explanation / appeal': 'คำชี้แจง / อุทธรณ์', 'Public incident summary (remove reporter identity)': 'สรุปเหตุการณ์ (ปกปิดตัวตนผู้รายงาน)', 'Public decision / reason (anonymous)': 'ผลการพิจารณาและเหตุผล (ไม่เปิดเผยตัวตน)', 'Verified normal contact (present in Secondary Field)': 'ยืนยันว่าติดต่อได้ตามปกติ (เข้าร่วมสนามรอง)', 'Report submitted.': 'ส่งรายงานแล้ว', 'New guild name (optional)': 'ชื่อกิลด์ใหม่ (ไม่บังคับ)', 'Thuglife Dashboard': 'ภาพรวมกิลด์ Thuglife'})
 
+TH.update({'Select roles':'เลือกบทบาท','Character name is required':'กรุณาระบุชื่อตัวละคร','Character name already exists':'ชื่อตัวละครนี้มีอยู่แล้ว'})
+
 def tr(value):
  if not isinstance(value,str): return value
  meta=globals().get('role_meta',{}).get(value,{})
@@ -957,15 +959,25 @@ elif page in ('Overview','Player Comparison'):
 elif page == 'Members':
     st.dataframe(local_rows([{k: v for k, v in m.items() if k not in ('pin','pin4')} for m in M]))
     if admin:
-        with st.form('add'):
-            n = st.text_input(tr('Character name'), key='ui_72_' + str('Character name'))
-            rr = st.multiselect(tr('Role'), roles, default=[], format_func=role_label, key='new_member_roles')
-            job = st.selectbox(tr('Job'), ['Unknown job']+JOBS, format_func=tr)
-            go = st.form_submit_button(tr('Add member'))
-        if go and n.strip() and (not any((m['name'].casefold() == n.casefold() for m in M))):
-            M.append(dict(id=max(names, default=0) + 1, name=n, role=(rr or ['Flexible'])[0], roles=rr or ['Flexible'], job=job, status='Active', power=None, pin=None, joined_date=str(datetime.now(timezone(timedelta(hours=7))).date())))
-            put('members', M)
-            st.rerun()
+        if st.button(tr('Add member') if not st.session_state.get('show_add_member') else tr('Cancel'), key='toggle_add_member'):
+            st.session_state['show_add_member'] = not st.session_state.get('show_add_member', False)
+        if st.session_state.get('show_add_member', False):
+            with st.form('add'):
+                n = st.text_input(tr('Character name'), key='new_member_name')
+                rr = st.multiselect(tr('Role'), roles, default=[], format_func=role_label, key='new_member_roles', placeholder=tr('Select roles'))
+                job = st.selectbox(tr('Job'), ['Unknown job']+JOBS, format_func=tr)
+                go = st.form_submit_button(tr('Add member'))
+            if go:
+                n = n.strip()
+                if not n:
+                    st.error(tr('Character name is required'))
+                elif any(m['name'].casefold() == n.casefold() for m in M):
+                    st.error(tr('Character name already exists'))
+                else:
+                    M.append(dict(id=max(names, default=0)+1, name=n, role=(rr or ['Flexible'])[0], roles=rr or ['Flexible'], job=job, status='Active', power=None, pin=None, joined_date=str(datetime.now(timezone(timedelta(hours=7))).date())))
+                    put('members', M)
+                    st.session_state['show_add_member'] = False
+                    st.rerun()
         m = st.selectbox(tr('Manage member'), M, format_func=lambda m: m['name'], key='ui_75_' + str('Manage member'))
         if m is None:
             st.info('ยังไม่มีสมาชิก กรุณาเพิ่มสมาชิกก่อน' if st.session_state.get('language', 'ไทย') in ('th', 'ไทย') else 'No members yet. Please add a member first.')
@@ -976,9 +988,16 @@ elif page == 'Members':
         selected_job=st.selectbox(tr('Job'),job_options,index=job_options.index(m.get('job','Unknown job')),format_func=tr,key=f'job_{m["id"]}')
         if st.button(tr('Update job')):
             m['job']=selected_job; put('members',M); st.rerun()
-        selected_roles=st.multiselect(tr('Role'),roles,default=[r for r in member_roles(m) if r in roles],format_func=role_label,key=f'roles_{m["id"]}')
-        if st.button(tr('Save roles')):
-            m['roles']=selected_roles or ['Flexible']; m['role']=m['roles'][0]; put('members',M); st.rerun()
+        with st.form(f'edit_member_roles_{m["id"]}'):
+            selected_roles=st.multiselect(tr('Role'),roles,default=[r for r in member_roles(m) if r in roles],format_func=role_label,key=f'roles_{m["id"]}',placeholder=tr('Select roles'))
+            save_roles=st.form_submit_button(tr('Save roles'))
+        if save_roles:
+            m['roles']=selected_roles or ['Flexible']; m['role']=m['roles'][0]
+            put('members',M)
+            st.session_state['member_roles_saved']=m['id']
+            st.rerun()
+        if st.session_state.pop('member_roles_saved',None)==m['id']:
+            st.success(tr('Saved'))
         status = st.selectbox(tr('Status'), ['Active', 'Inactive', 'Suspended', 'Left', 'Kicked'], format_func=tr, key='ui_75_' + str('Status'))
         reason = st.text_input(tr('Reason'), key='ui_75_' + str('Reason'))
         if st.button(tr('Update status'), key='ui_76_' + str('Update status')):
