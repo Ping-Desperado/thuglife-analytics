@@ -164,6 +164,42 @@ def seed_demo_lineups():
     if changed: put('match_lineups',lineups)
 
 seed_demo_lineups()
+
+def seed_realistic_demo():
+    import random
+    if get('realistic_demo_v2', False): return
+    events = get('events', [])
+    records = get('player_statistics', [])
+    leaves = get('leaves', [])
+    lineups = get('match_lineups', {})
+    members = get('members', [])
+    for e in events:
+        if not e.get('demo_key'): continue
+        # Only revise untouched synthetic matches with the original full roster.
+        rs = [r for r in records if r['match']==e['id']]
+        if len(rs)!=150 or any(not re.fullmatch(r'Demo \d{3}', m['name']) for m in members if m['id'] in {r['member'] for r in rs}): continue
+        rng = random.Random(9000+e['id'])
+        ids = [r['member'] for r in rs]
+        rng.shuffle(ids)
+        leave_ids=set(ids[:rng.randint(4,8)])
+        absent_ids=set(ids[10:10+rng.randint(2,5)])
+        missing=leave_ids|absent_ids
+        for mid in leave_ids:
+            if not any(l['member']==mid and l['start']<=e['date']<=l['end'] for l in leaves):
+                leaves.append(dict(member=mid,start=e['date'],end=e['date'],reason='Demo: personal commitment',demo_key=e['demo_key']))
+        records=[r for r in records if r['match']!=e['id'] or r['member'] not in missing]
+        actual=[r for r in records if r['match']==e['id']]
+        # Simulate two actual battlefield swaps while preserving capacities.
+        main=[r for r in actual if r['battlefield']=='Main']; secondary=[r for r in actual if r['battlefield']=='Secondary']
+        for a,b in zip(main[:2],secondary[:2]): a['battlefield'],b['battlefield']=b['battlefield'],a['battlefield']
+        e['stats']=[dict(row,THUGLIFE=sum(r['values'][row['Metric']] for r in actual)) for row in e['stats']]
+        e['attendance']=build_attendance(e,[m for m in members if m['id'] in ids],leaves,records,[])
+        e['confirmed']=True
+    with db:
+        for k,v in [('events',events),('player_statistics',records),('leaves',leaves),('realistic_demo_v2',True)]:
+            db.execute('INSERT OR REPLACE INTO state VALUES (?,?)',(k,json.dumps(v,ensure_ascii=False)))
+
+seed_realistic_demo()
 TH.update({'Lineup History':'ประวัติการจัดทีม','Parties':'จำนวนปาร์ตี้','Assigned players':'ผู้เล่นที่จัดทีมแล้ว','Locked players':'ผู้เล่นที่ล็อก','Vacant slots':'ตำแหน่งว่าง','No saved lineup':'ยังไม่มีแผนจัดทีม','All battlefields':'ทุกสนาม','Actual battlefield':'สนามที่ลงแข่งจริง','Attendance status':'สถานะการเข้าร่วม'})
 
 current = account(st.session_state.get('admin_username',''))
