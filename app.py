@@ -228,9 +228,9 @@ def hide_sidebar():
 
 from production_db import connect
 try:
-    db = connect(st.secrets["DATABASE_URL"])
+    db = connect(st.secrets["supabase"]["url"], st.secrets["supabase"]["key"])
 except Exception:
-    st.error("ไม่สามารถเชื่อมต่อฐานข้อมูล Production กรุณาตรวจสอบ DATABASE_URL และติดตั้ง SQL schema")
+    st.error("ไม่สามารถเชื่อมต่อฐานข้อมูล Production กรุณาตรวจสอบ [supabase] ใน Secrets และรัน 01_schema.sql")
     st.stop()
 
 def get(k, d):
@@ -286,11 +286,11 @@ def hashed(p):
 def verify(p, h):
     return hmac.compare_digest(digest(p, h[0]), h[1])
 if not db.execute('SELECT username FROM admin_accounts WHERE super_admin=1').fetchone():
-    password = st.secrets.get('INITIAL_ADMIN_PASSWORD', '')
+    password = st.secrets.get('admin', {}).get('password', '')
     if len(password) < 12:
-        st.error('กรุณาตั้ง INITIAL_ADMIN_PASSWORD อย่างน้อย 12 ตัวอักษร')
+        st.error('กรุณาตั้ง admin.password อย่างน้อย 12 ตัวอักษร')
         st.stop()
-    db.execute('INSERT OR IGNORE INTO admin_accounts VALUES (?,?,1)', ('admin', json.dumps(hashed(password))))
+    db.execute('INSERT OR IGNORE INTO admin_accounts VALUES (?,?,1)', (st.secrets.get('admin', {}).get('username', 'admin'), json.dumps(hashed(password))))
     db.commit()
 def account(u):
     return db.execute('SELECT username,password,super_admin FROM admin_accounts WHERE username=?', (u,)).fetchone()
