@@ -140,25 +140,6 @@ if not admin and not st.session_state.get('member_id') and not st.session_state.
             st.rerun()
         language_picker()
     st.stop()
-if not admin and not st.session_state.get('access') and st.session_state.get('login_mode'):
-    hide_sidebar()
-    _, center, _ = st.columns([1,2,1])
-    with center:
-        brand()
-        with st.form('gate'):
-            p = st.text_input(tr('Access Code'), type='password')
-            go = st.form_submit_button(tr('Enter'), use_container_width=True)
-        if go:
-            if verify(p, get('access', [])):
-                st.session_state.access = True
-                st.rerun()
-            else:
-                st.error(tr('Invalid code'))
-        if st.button(tr('Back to login selection'), use_container_width=True):
-            clear_identity()
-            st.rerun()
-        language_picker()
-    st.stop()
 if not admin and st.session_state.get('login_mode') == 'admin':
     hide_sidebar()
     _, center, _ = st.columns([1, 2, 1])
