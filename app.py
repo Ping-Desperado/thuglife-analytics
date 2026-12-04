@@ -1,11 +1,15 @@
 import streamlit as st
-import sqlite3, json, hashlib, secrets, hmac
-from datetime import date, time
+import sqlite3, json, hashlib, secrets, hmac, re
+import time as clock
+from datetime import date, time, datetime, timedelta, timezone
 st.set_page_config(page_title='THUGLIFE Analytics', layout='wide')
 
 TH = {'Access Code': 'รหัสเข้าเว็บไซต์', 'Enter': 'เข้าสู่เว็บไซต์', 'Invalid code': 'รหัสไม่ถูกต้อง', 'Admin Login': 'เข้าสู่ระบบผู้ดูแล', 'Signed in as Admin': 'เข้าสู่ระบบในฐานะผู้ดูแล', 'Admin Logout': 'ออกจากโหมดผู้ดูแล', 'Logout': 'ออกจากระบบ', 'Dashboard': 'แดชบอร์ด', 'Overview': 'ภาพรวม', 'Competitions': 'การแข่งขัน', 'Calendar': 'ปฏิทิน', 'Match Results': 'ผลการแข่งขัน', 'Analytics': 'วิเคราะห์สถิติ', 'Match Comparison': 'เปรียบเทียบการแข่งขัน', 'Guild Management': 'จัดการกิลด์', 'Members': 'สมาชิก', 'Leave History': 'ประวัติการลา', 'Party Management': 'จัดการปาร์ตี้', 'Party Builder': 'จัดทีม', 'Presets': 'แผนจัดทีม', 'My Account': 'บัญชีของฉัน', 'My Leave': 'แจ้งลาของฉัน', 'Registration': 'ลงทะเบียนแข่งขัน', 'Administration': 'ผู้ดูแลระบบ', 'Settings': 'ตั้งค่า', 'Menu': 'เมนู', 'Page': 'หน้าจอ', 'Sign in to manage THUGLIFE Analytics': 'เข้าสู่ระบบเพื่อจัดการ THUGLIFE Analytics', 'Username': 'ชื่อผู้ใช้', 'Password': 'รหัสผ่าน', 'Login': 'เข้าสู่ระบบ', 'Invalid credentials': 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 'Cancel': 'ยกเลิก', 'LOCAL PROTOTYPE • Synthetic demo data • Not connected to Supabase': 'ระบบทดลองบนเครื่อง • ข้อมูลจำลอง • ยังไม่เชื่อมต่อ Supabase', 'No competitions': 'ไม่มีการแข่งขัน', 'Match': 'การแข่งขัน', 'Character': 'ตัวละคร', 'Personal PIN': 'PIN ส่วนตัว', 'Active members': 'สมาชิกที่ใช้งาน', 'Matches': 'จำนวนการแข่งขัน', 'Leave records': 'รายการลา', 'Character name': 'ชื่อตัวละคร', 'Role': 'บทบาท', 'Initial PIN': 'PIN เริ่มต้น', 'Add member': 'เพิ่มสมาชิก', 'Manage member': 'จัดการสมาชิก', 'Status': 'สถานะ', 'Reason': 'เหตุผล', 'Update status': 'อัปเดตสถานะ', 'Date': 'วันที่', 'Time': 'เวลา', 'Opponent': 'คู่แข่ง', 'Create match': 'สร้างการแข่งขัน', 'WIN': 'ชนะ', 'LOSE': 'แพ้', 'DRAW': 'เสมอ', 'Opponent %': 'คะแนนคู่แข่ง %', 'Save result': 'บันทึกผล', 'Start': 'วันเริ่มต้น', 'End': 'วันสิ้นสุด', 'Submit leave': 'ส่งใบลา', 'Saved': 'บันทึกแล้ว', 'Invalid PIN or dates': 'PIN หรือวันที่ไม่ถูกต้อง', 'Admin only': 'เฉพาะผู้ดูแลระบบ', 'Availability': 'ความพร้อม', 'Confirm': 'ยืนยัน', 'Select match and enter PIN': 'เลือกการแข่งขันและกรอก PIN', 'Preset name': 'ชื่อแผนจัดทีม', 'Save current': 'บันทึกแผนปัจจุบัน', 'Load preset': 'เลือกแผนจัดทีม', 'Load': 'โหลดแผน', 'Battlefield': 'สนามแข่งขัน', 'Raid name': 'ชื่อปาร์ตี้ใหญ่', 'Party name': 'ชื่อปาร์ตี้ย่อย', 'Create party': 'สร้างปาร์ตี้', 'Raid limit: 10 parties': 'ปาร์ตี้ใหญ่รองรับสูงสุด 10 ปาร์ตี้ย่อย', 'Edit party': 'แก้ไขปาร์ตี้', 'Auto': 'เลือกอัตโนมัติ', 'Save party': 'บันทึกปาร์ตี้', 'Duplicate player or empty locked slot': 'ผู้เล่นซ้ำหรือล็อกตำแหน่งที่ไม่มีผู้เล่น', 'Auto Formation': 'จัดทีมอัตโนมัติ', 'Unknown': 'ไม่ทราบชื่อ', 'Vacant': 'ว่าง', 'Changed': 'เปลี่ยนเรียบร้อย', 'Invalid current code or new code too short': 'รหัสเดิมไม่ถูกต้องหรือรหัสใหม่สั้นเกินไป', 'Tank': 'แทงก์', 'Healer': 'ฮีลเลอร์', 'DPS': 'ทำดาเมจ', 'CC': 'ควบคุมศัตรู', 'Dispel': 'ลบบัฟ', 'Protector': 'ป้องกันทีม', 'Objective': 'ทำภารกิจ', 'Flexible': 'ยืดหยุ่น', 'Active': 'ใช้งาน', 'Inactive': 'ไม่ใช้งาน', 'Suspended': 'ระงับ', 'Left': 'ออกจากกิลด์', 'Kicked': 'ถูกนำออก', 'Available': 'พร้อม', 'Late': 'มาสาย', 'Tentative': 'ยังไม่แน่นอน', 'Unavailable': 'ไม่พร้อม', 'Main': 'สนามหลัก', 'Secondary': 'สนามรอง', 'Kill': 'สังหาร', 'Assist': 'ช่วยสังหาร', 'Player Damage': 'ดาเมจผู้เล่น', 'Building Damage': 'ดาเมจสิ่งก่อสร้าง', 'Heal': 'ฟื้นฟู HP', 'Endure': 'รับความเสียหาย', 'Deaths': 'เสียชีวิต', 'Revive': 'ชุบชีวิต', 'Monster': 'มอนสเตอร์', 'Flag Repair': 'ซ่อมธง', 'Boss Kill': 'สังหารบอส', 'Boss Damage': 'ดาเมจบอส', 'Metric': 'ตัวชี้วัด', 'Player': 'ผู้เล่น', 'Locked': 'ล็อกแล้ว', 'Lock': 'ล็อก', 'id': 'รหัส', 'name': 'ชื่อ', 'role': 'บทบาท', 'status': 'สถานะ', 'power': 'คะแนนพลัง', 'member': 'สมาชิก', 'old': 'สถานะเดิม', 'new': 'สถานะใหม่', 'date': 'วันที่', 'time': 'เวลา', 'reason': 'เหตุผล', 'opponent': 'คู่แข่ง', 'score': 'คะแนน', 'stats': 'สถิติ', 'start': 'เริ่มต้น', 'end': 'สิ้นสุด', 'character': 'ตัวละคร', 'access': 'รหัสเข้าเว็บไซต์', 'admin': 'ผู้ดูแลระบบ', 'Current': 'รหัสปัจจุบัน', 'New': 'รหัสใหม่', 'Change': 'เปลี่ยนรหัส', 'locked but unavailable': 'ถูกล็อกไว้แต่ไม่พร้อมแข่งขัน'}
 TH.update({'Admin Management':'จัดการผู้ดูแลระบบ','Change Password':'เปลี่ยนรหัสผ่าน','Super Admin':'ผู้ดูแลระบบสูงสุด','Add Admin':'เพิ่มผู้ดูแลระบบ','Delete Admin':'ลบผู้ดูแลระบบ','Current password':'รหัสผ่านปัจจุบัน','New password':'รหัสผ่านใหม่','Confirm password':'ยืนยันรหัสผ่าน','Invalid username or password (minimum 9 characters)':'ชื่อผู้ใช้ไม่ถูกต้องหรือรหัสผ่านสั้นกว่า 9 ตัวอักษร','Username already exists':'ชื่อผู้ใช้นี้มีอยู่แล้ว','Confirm deletion':'ยืนยันการลบ','Password mismatch or invalid current password':'รหัสผ่านไม่ตรงกันหรือรหัสเดิมไม่ถูกต้อง','No removable admins':'ไม่มีผู้ดูแลระบบที่สามารถลบได้','Admin':'ผู้ดูแลระบบ','Protected account':'บัญชีที่ได้รับการป้องกัน'})
 TH.update({'Reset Admin Password':'รีเซ็ตรหัสผ่านผู้ดูแลระบบ','Select admin':'เลือกผู้ดูแลระบบ','Your current password':'รหัสผ่านปัจจุบันของคุณ','Password reset successfully':'รีเซ็ตรหัสผ่านสำเร็จ','No eligible admins':'ไม่มีบัญชีผู้ดูแลที่สามารถรีเซ็ตรหัสผ่านได้'})
+TH.update({'Member Login':'เข้าสู่ระบบสมาชิก','Set PIN':'ตั้ง PIN','Confirm PIN':'ยืนยัน PIN','PIN must contain exactly 4 digits':'PIN ต้องเป็นตัวเลข 4 หลัก','PIN mismatch':'PIN ไม่ตรงกัน','Invalid PIN':'PIN ไม่ถูกต้อง','Select character':'เลือกตัวละคร','No active characters':'ไม่มีตัวละครที่ใช้งาน','Legacy PIN':'PIN เดิม','Too many attempts. Try again later.':'ลองผิดหลายครั้ง กรุณารอสักครู่','Signed in as':'เข้าสู่ระบบเป็น','Change character':'เปลี่ยนตัวละคร','Character already registered. Please sign in.':'ตัวละครนี้ลงทะเบียนแล้ว กรุณาเข้าสู่ระบบ','Select match and sign in':'เลือกการแข่งขันและเข้าสู่ระบบสมาชิก'})
+TH.update({'My Dashboard':'สถิติของฉัน','Period':'ช่วงเวลา','1 week':'1 สัปดาห์','2 weeks':'2 สัปดาห์','4 weeks':'4 สัปดาห์','8 weeks':'8 สัปดาห์','12 weeks':'12 สัปดาห์','All time':'ข้อมูลทั้งหมด','Custom':'กำหนดวันที่เอง','All battlefields':'ทุกสนาม','No personal statistics in this period':'ไม่มีสถิติส่วนตัวในช่วงเวลานี้','Match history':'ประวัติการแข่งขัน','Personal statistics':'สถิติส่วนตัว','Save player statistics':'บันทึกสถิติผู้เล่น','Invalid date range':'ช่วงวันที่ไม่ถูกต้อง','Total':'รวม','Average per match':'เฉลี่ยต่อการแข่งขัน','Display mode':'รูปแบบการแสดงผล','Recorded matches':'การแข่งขันที่มีสถิติ','Player statistics entry':'บันทึกสถิติรายบุคคล','No recorded data':'ยังไม่มีข้อมูล','Trend':'แนวโน้ม'})
+METRICS = ['Kill','Assist','Player Damage','Building Damage','Heal','Endure','Deaths','Revive','Monster','Flag Repair','Boss Kill','Boss Damage']
 def tr(value):
  if st.session_state.get('language','English') != 'ไทย' or not isinstance(value,str): return value
  if value in TH: return TH[value]
@@ -65,7 +69,7 @@ def account(u):
     return db.execute('SELECT username,password,super_admin FROM admin_accounts WHERE username=?', (u,)).fetchone()
 roles = ['Tank', 'Healer', 'DPS', 'CC', 'Dispel', 'Protector', 'Objective', 'Flexible']
 if get('members', None) is None:
-    put('members', [dict(id=i, name=f'Demo {i:03}', role=roles[(i - 1) % 7], status='Active', power=i * 37 % 100, pin=hashed('123456789')) for i in range(1, 151)])
+    put('members', [dict(id=i, name=f'Demo {i:03}', role=roles[(i - 1) % 7], status='Active', power=i * 37 % 100, pin=None) for i in range(1, 151)])
 if not st.session_state.get('access'):
     brand()
     with st.form('gate'):
@@ -98,11 +102,6 @@ with st.sidebar:
     if st.button(tr('Logout'), use_container_width=True, key='site_logout_btn'):
         [st.session_state.pop(k, None) for k in list(st.session_state.keys()) if k != 'language']
         st.rerun()
-    menus = {'Dashboard': ['Overview'], 'Competitions': ['Calendar', 'Match Results'], 'Analytics': ['Match Comparison'], 'Guild Management': ['Members', 'Leave History'], 'Party Management': ['Party Builder', 'Presets'], 'My Account': ['My Leave', 'Registration'], 'Administration': ['Admin Management', 'Change Password']}
-    if not admin:
-        menus.pop('Administration')
-    menu = st.radio(tr('Menu'), list(menus), format_func=tr, key='ui_42_' + str('Menu'))
-    page = st.radio(tr('Page'), menus[menu], format_func=tr, key='ui_42_' + str('Page'))
 if not admin and st.session_state.get('show_admin_login', False):
     _, center, _ = st.columns([1, 2, 1])
     with center:
@@ -126,6 +125,83 @@ if not admin and st.session_state.get('show_admin_login', False):
             st.session_state.show_admin_login = False
             st.rerun()
     st.stop()
+def signed_member():
+    return next((m for m in get('members', []) if m['id']==st.session_state.get('member_id') and m['status']=='Active' and m.get('pin') and m['pin']==st.session_state.get('member_token')), None)
+
+def valid_pin(pin):
+    return re.fullmatch(r'[0-9]{4}', pin) is not None
+
+def member_login():
+    _, center, _ = st.columns([1,2,1])
+    with center:
+        st.title(tr('Member Login'))
+        candidates = [m for m in get('members', []) if m['status']=='Active']
+        if not candidates:
+            st.info(tr('No active characters'))
+            return
+        mid = st.selectbox(tr('Select character'), [m['id'] for m in candidates], format_func=lambda i: next(m['name'] for m in candidates if m['id']==i), index=None, key='login_character')
+        if mid is None: return
+        m = next(m for m in candidates if m['id']==mid)
+        old = m.get('pin')
+        setup = not old or not m.get('pin4',False)
+        with st.form(f'member_login_{mid}', clear_on_submit=True):
+            legacy = st.text_input(tr('Legacy PIN'), type='password') if old and setup else ''
+            pin = st.text_input(tr('Set PIN' if setup else 'Personal PIN'), type='password', max_chars=4)
+            confirm = st.text_input(tr('Confirm PIN'), type='password', max_chars=4) if setup else pin
+            go = st.form_submit_button(tr('Confirm' if setup else 'Login'), use_container_width=True)
+        if not go: return
+        if not valid_pin(pin):
+            st.error(tr('PIN must contain exactly 4 digits')); return
+        if pin != confirm:
+            st.error(tr('PIN mismatch')); return
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            members = get('members', [])
+            fresh = next((x for x in members if x['id']==mid and x['status']=='Active'), None)
+            if not fresh or fresh.get('pin') != old:
+                db.rollback(); st.error(tr('Character already registered. Please sign in.')); return
+            attempts = get(f'pin_attempts_{mid}', {'count':0,'until':0})
+            now = clock.time()
+            if attempts['until'] > now:
+                db.rollback(); st.error(tr('Too many attempts. Try again later.')); return
+            if attempts['until']: attempts = {'count':0,'until':0}
+            if old and not verify(legacy if setup else pin, old):
+                attempts['count'] += 1
+                if attempts['count'] >= 5: attempts['until'] = now+300
+                put(f'pin_attempts_{mid}', attempts)
+                st.error(tr('Invalid PIN')); return
+            if setup:
+                fresh['pin'] = hashed(pin)
+                fresh['pin4'] = True
+                db.execute('UPDATE state SET value=? WHERE key=?',(json.dumps(members,ensure_ascii=False),'members'))
+            put(f'pin_attempts_{mid}', {'count':0,'until':0})
+            st.session_state.member_id = mid
+            st.session_state.member_token = fresh['pin']
+            st.session_state['ui_42_Menu'] = 'Dashboard'
+            st.session_state.pop('ui_42_Page', None)
+            st.session_state.pop('personal_period', None)
+            st.rerun()
+        finally:
+            if db.in_transaction: db.rollback()
+
+member = signed_member()
+if not admin and not member:
+    member_login()
+    st.stop()
+with st.sidebar:
+    if member:
+        st.caption(tr('Signed in as') + ': ' + member['name'])
+        if st.button(tr('Change character'), use_container_width=True):
+            st.session_state.pop('member_id',None)
+            st.session_state.pop('member_token',None)
+            st.rerun()
+    menus = {'Dashboard': ['Overview'], 'Competitions': ['Calendar', 'Match Results'], 'Analytics': ['Match Comparison'], 'Guild Management': ['Members', 'Leave History'], 'Party Management': ['Party Builder', 'Presets'], 'My Account': ['My Leave', 'Registration'], 'Administration': ['Admin Management', 'Change Password']}
+    if not admin:
+        menus.pop('Administration')
+    if member:
+        menus['Dashboard'] = ['My Dashboard', 'Overview']
+    menu = st.radio(tr('Menu'), list(menus), format_func=tr, key='ui_42_' + str('Menu'))
+    page = st.radio(tr('Page'), menus[menu], format_func=tr, key='ui_42_' + str('Page'))
 M = get('members', [])
 E = get('events', [])
 L = get('leaves', [])
@@ -141,26 +217,64 @@ def choose_event():
     return st.selectbox(tr('Match'), E, format_func=lambda e: f"{e['date']} {e['time']} — {e['opponent']}", key='ui_62_' + str('Match'))
 
 def member_auth():
-    if not active:
-        return None
-    m = st.selectbox(tr('Character'), active, format_func=lambda m: m['name'], key='ui_65_' + str('Character'))
-    p = st.text_input(tr('Personal PIN'), type='password', key='ui_65_' + str('Personal PIN'))
-    return m if verify(p, m['pin']) else None
-if page == 'Overview':
+    return signed_member()
+if page == 'My Dashboard' and member:
+    st.subheader(member['name'])
+    st.caption(tr('Role') + ': ' + tr(member['role']))
+    today = datetime.now(timezone(timedelta(hours=7))).date()
+    periods = {'1 week':7,'2 weeks':14,'4 weeks':28,'8 weeks':56,'12 weeks':84,'All time':None,'Custom':None}
+    a,b,c = st.columns(3)
+    period = a.selectbox(tr('Period'), list(periods), format_func=tr, key='personal_period')
+    field = b.selectbox(tr('Battlefield'), ['All battlefields','Main','Secondary'], format_func=tr)
+    mode = c.radio(tr('Display mode'), ['Total','Average per match'], format_func=tr, horizontal=True)
+    start = today-timedelta(days=periods[period]-1) if periods[period] else date.min
+    end = today
+    if period == 'Custom':
+        a,b = st.columns(2)
+        start = a.date_input(tr('Start'), today-timedelta(days=6), key='personal_start')
+        end = b.date_input(tr('End'), today, key='personal_end')
+    if start > end:
+        st.error(tr('Invalid date range')); st.stop()
+    events = {e['id']:e for e in E}
+    records = []
+    for r in get('player_statistics', []):
+        e = events.get(r['match'])
+        if r['member'] != member['id'] or not e: continue
+        if not start <= date.fromisoformat(e['date']) <= end: continue
+        if field != 'All battlefields' and r['battlefield'] != field: continue
+        records.append(dict(r, date=e['date'], opponent=e['opponent']))
+    count = len({r['match'] for r in records})
+    st.metric(tr('Recorded matches'), count)
+    if not records:
+        st.info(tr('No personal statistics in this period'))
+    else:
+        for i in range(0,len(METRICS),4):
+            cols = st.columns(4)
+            for col, metric in zip(cols,METRICS[i:i+4]):
+                total = sum(r['values'][metric] for r in records)
+                col.metric(tr(metric), f'{total:,}' if mode=='Total' else f'{total/count:,.1f}')
+        st.subheader(tr('Trend'))
+        metric = st.selectbox(tr('Metric'), METRICS, format_func=tr, key='personal_metric')
+        daily = {}
+        for r in records: daily[r['date']] = daily.get(r['date'],0)+r['values'][metric]
+        import pandas as pd
+        st.line_chart(pd.DataFrame({tr(metric):daily}).sort_index())
+        st.subheader(tr('Match history'))
+        st.dataframe([{tr('Date'):r['date'],tr('Opponent'):r['opponent'],tr('Battlefield'):tr(r['battlefield']),**{tr(k):v for k,v in r['values'].items()}} for r in sorted(records,key=lambda r:r['date'],reverse=True)],use_container_width=True)
+elif page == 'Overview':
     a, b, c = st.columns(3)
     a.metric(tr('Active members'), len(active))
     b.metric(tr('Matches'), len(E))
     c.metric(tr('Leave records'), len(L))
 elif page == 'Members':
-    st.dataframe(local_rows([{k: v for k, v in m.items() if k != 'pin'} for m in M]))
+    st.dataframe(local_rows([{k: v for k, v in m.items() if k not in ('pin','pin4')} for m in M]))
     if admin:
         with st.form('add'):
             n = st.text_input(tr('Character name'), key='ui_72_' + str('Character name'))
             r = st.selectbox(tr('Role'), roles, format_func=tr, key='ui_72_' + str('Role'))
-            p = st.text_input(tr('Initial PIN'), type='password', key='ui_72_' + str('Initial PIN'))
             go = st.form_submit_button(tr('Add member'))
-        if go and n.strip() and p and (not any((m['name'].casefold() == n.casefold() for m in M))):
-            M.append(dict(id=max(names, default=0) + 1, name=n, role=r, status='Active', power=None, pin=hashed(p)))
+        if go and n.strip() and (not any((m['name'].casefold() == n.casefold() for m in M))):
+            M.append(dict(id=max(names, default=0) + 1, name=n, role=r, status='Active', power=None, pin=None))
             put('members', M)
             st.rerun()
         m = st.selectbox(tr('Manage member'), M, format_func=lambda m: m['name'], key='ui_75_' + str('Manage member'))
@@ -208,6 +322,23 @@ elif page in ['Match Results', 'Match Comparison']:
                 e.update(score=[a, b], stats=rows)
                 put('events', E)
                 st.rerun()
+        if admin and page == 'Match Results' and M:
+            st.subheader(tr('Player statistics entry'))
+            mid = st.selectbox(tr('Character'), list(names), format_func=lambda i:names[i], key='stats_member')
+            field = st.selectbox(tr('Battlefield'), ['Main','Secondary'], format_func=tr, key='stats_field')
+            records = get('player_statistics', [])
+            existing = next((r['values'] for r in records if (r['match'],r['member'],r['battlefield'])==(e['id'],mid,field)), {})
+            with st.form(f"personal_stats_{e['id']}_{mid}_{field}"):
+                values = {}
+                for i in range(0,len(METRICS),3):
+                    for col, metric in zip(st.columns(3), METRICS[i:i+3]):
+                        values[metric] = col.number_input(tr(metric), min_value=0, value=int(existing.get(metric,0)), step=1)
+                save = st.form_submit_button(tr('Save player statistics'))
+            if save:
+                records = [r for r in get('player_statistics',[]) if (r['match'],r['member'],r['battlefield'])!=(e['id'],mid,field)]
+                put('player_statistics', records+[dict(match=e['id'],member=mid,battlefield=field,values=values)])
+                st.success(tr('Saved'))
+                st.rerun()
 elif page == 'My Leave':
     m = member_auth()
     d = st.date_input(tr('Start'), key='ui_99_' + str('Start'))
@@ -235,7 +366,7 @@ elif page == 'Registration':
             put('registrations', [r for r in R if (r['match'], r['member']) != (e['id'], m['id'])] + [dict(match=e['id'], member=m['id'], status=status)])
             st.success(tr('Saved'))
         else:
-            st.error(tr('Select match and enter PIN'))
+            st.error(tr('Select match and sign in'))
 elif page in ['Party Builder', 'Presets']:
     P = get('parties', [])
     presets = get('presets', {})
