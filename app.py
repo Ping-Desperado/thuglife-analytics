@@ -684,11 +684,13 @@ def analysis_period(key):
     return start,end
 
 role_history_lineups=get('match_lineups',{})
-def assigned_history(mid,start,end,field=None):
+TH.update({'Assigned role history':'ประวัติหน้าที่ที่ได้รับมอบหมาย','No assigned role recorded':'ไม่มีข้อมูลหน้าที่ที่ได้รับมอบหมาย','Recommended Role':'บทบาทจากสถิติ'})
+def assigned_history(mid,start,end,field=None,event_ids=None):
     lineups=role_history_lineups
     result=[]
     for e in sorted(E,key=lambda e:(e['date'],e.get('time','')),reverse=True):
         if not e.get('confirmed') or not start.isoformat()<=e['date']<=end.isoformat(): continue
+        if event_ids is not None and e['id'] not in event_ids: continue
         for p in lineups.get(str(e['id']),[]):
             if field and p['field']!=field: continue
             for slot in p['slots']:
@@ -1189,7 +1191,22 @@ elif page in ('Overview','Player Comparison'):
             with c:
                 mid=st.selectbox(tr(f'Player {chr(65+i)}'),list(names),index=i,format_func=lambda x:names[x]); m=next(m for m in M if m['id']==mid); chosen.append(mid); rs=[r for r in rows if r['member']==mid]; values.append(totals(rs,avg))
                 with st.container(border=True):
-                    st.subheader(m['name']); st.caption(m.get('job','')+' · '+', '.join(role_label(r) for r in member_roles(m))); st.metric(tr('Matches Played'),len({r['match'] for r in rs})); v=member_power(m); st.metric(tr('Player Power'),f'{v:.1f} / 20' if v is not None else tr('N/A'))
+                    st.subheader(m['name']); st.caption(m.get('job',''))
+                    st.caption(tr('Preferred Role'))
+                    st.write(', '.join(role_label(r) for r in member_roles(m)) or tr('Not specified'))
+                    st.caption(tr('Assigned Role'))
+                    history=assigned_history(mid,start,end,None if field=='All Fields' else field,ids)
+                    st.write(history[0][tr('Assigned Role')] if history else tr('No assigned role recorded'))
+                    if history:
+                        st.caption(display_date(history[0][tr('Date')])+' · '+history[0][tr('Opponent')])
+                        with st.expander(tr('Assigned role history')):
+                            st.dataframe(history,hide_index=True,use_container_width=True)
+                    scores=role_scores(mid,None if field=='All Fields' else field,power)
+                    st.caption(tr('Recommended Role'))
+                    st.write(role_label(max(scores,key=scores.get)) if scores else tr('Insufficient data'))
+                    st.metric(tr('Matches Played'),len({r['match'] for r in rs}))
+                    v=max(scores.values()) if scores else None
+                    st.metric(tr('Player Power'),f'{v:.1f} / 20' if v is not None else tr('N/A'))
         st.subheader(tr('Head-to-Head Statistics')); radar=[[],[]]
         comparison_bars([(m,values[0].get(m),values[1].get(m)) for m in METRICS],names[chosen[0]],names[chosen[1]],avg)
         for metric in METRICS:
