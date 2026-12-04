@@ -1,0 +1,5 @@
+<!doctype html><html><body><script>
+const key='thuglife.auth.v1'; let last='';
+function send(type,extra={}){parent.postMessage({isStreamlitMessage:true,type,...extra},'*')}
+window.addEventListener('message',e=>{if(e.source!==parent||e.data.type!=='streamlit:render')return;const a=e.data.args||{};let token=null,error=false;try{if(a.command==='set')localStorage.setItem(key,a.token);if(a.command==='clear')localStorage.removeItem(key);token=localStorage.getItem(key)}catch(e){error=true}const value={token,ack:a.nonce||'',error};const s=JSON.stringify(value);if(s!==last){last=s;send('streamlit:setComponentValue',{value,dataType:'json'})}send('streamlit:setFrameHeight',{height:0})});send('streamlit:componentReady',{apiVersion:1});send('streamlit:setFrameHeight',{height:0});
+</script></body></html>

@@ -175,6 +175,42 @@ def weekly_party_power(events, records, today, config=None, lineups=None):
         return sum(scores)/len(scores) if scores else None
     return score
 
+def statistical_power(events, records, today, config=None, start=None, end=None):
+    start = start if start is not None else today-timedelta(days=6)
+    end = end if end is not None else today
+    ids={str(e['id']) for e in events if e.get('confirmed') and start.isoformat()<=e['date']<=end.isoformat()}
+    totals={}
+    for r in records:
+        if str(r['match']) not in ids: continue
+        row=totals.setdefault((r['member'],r['battlefield'],str(r['match'])),{})
+        for k,v in r['values'].items():
+            if v is not None: row[k]=row.get(k,0)+max(0,float(v))
+    groups={}
+    for (mid,f,_),row in totals.items(): groups.setdefault((mid,f),[]).append(row)
+    avg={key:{k:sum(r[k] for r in rows if k in r)/sum(k in r for r in rows) for k in METRICS if any(k in r for r in rows)} for key,rows in groups.items()}
+    ranks={}
+    for f in ('Main','Secondary'):
+        for k in METRICS:
+            vals=sorted((v[k],mid) for (mid,field),v in avg.items() if field==f and k in v)
+            if len(vals)<2: continue
+            if vals[0][0]==vals[-1][0]:
+                for _,mid in vals: ranks[mid,f,k]=10.0
+                continue
+            i=0
+            while i<len(vals):
+                j=i+1
+                while j<len(vals) and vals[j][0]==vals[i][0]: j+=1
+                for _,mid in vals[i:j]: ranks[mid,f,k]=20*(i+(j-i-1)/2)/(len(vals)-1)
+                i=j
+    def score(mid, assigned_roles, field):
+        result=[]
+        for role in assigned_roles:
+            settings=(config or {}).get(role,{k:{'weight':v*100,'lower':False} for k,v in DEFAULT_POWER_WEIGHTS.get(role,{}).items()})
+            parts=[(o['weight'],20-ranks[mid,field,k] if o.get('lower') else ranks[mid,field,k]) for k,o in settings.items() if o['weight']>0 and (mid,field,k) in ranks]
+            if parts and len(parts)==sum(o['weight']>0 for o in settings.values()): result.append(sum(w*v for w,v in parts)/sum(w for w,v in parts))
+        return sum(result)/len(result) if result else None
+    return score
+
 def copy_lineup(source,active,leaves,match_date):
     result=json.loads(json.dumps(source))
     eligible={m['id'] for m in active}-{l['member'] for l in leaves if l['start']<=match_date<=l['end']}
@@ -301,7 +337,23 @@ LEGACY_ROLES = {'Tank', 'Healer', 'DPS', 'CC', 'Dispel', 'Protector', 'Objective
 roles = list(dict.fromkeys(NEW_ASSIGNED_ROLES + [r for r in get('custom_roles', []) if r not in LEGACY_ROLES]))
 role_meta = get('role_meta', {})
 def member_roles(m):
-    return m.get('roles') or [m.get('role','Flexible')]
+    return [r for r in (m['roles'] if 'roles' in m else m.get('preferred_roles', [m.get('role')])) or [] if r in roles]
+
+def save_preferred(mid, selected):
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        fresh=get('members',[])
+        target=next(m for m in fresh if m['id']==mid)
+        actor=account(st.session_state.get('admin_username','')) if admin else None
+        authorized=bool(actor and actor[1]==st.session_state.get('admin_token'))
+        if not authorized and (not signed_member() or signed_member()['id']!=mid): raise ValueError('Permission denied')
+        selected=list(dict.fromkeys(r for r in selected if r in roles))
+        target.update(roles=selected, role=selected[0] if selected else 'Flexible')
+        target.pop('preferred_roles', None)
+        put('members',fresh)
+    except Exception:
+        db.rollback()
+        raise
 def role_label(r):
     meta=role_meta.get(r,{})
     return tr(r)
@@ -321,6 +373,74 @@ def build_attendance(event, members, leaves, records, history):
     return rows
 
 TH.update({'Lineup History':'ประวัติการจัดทีม','Parties':'จำนวนปาร์ตี้','Assigned players':'ผู้เล่นที่จัดทีมแล้ว','Locked players':'ผู้เล่นที่ล็อก','Vacant slots':'ตำแหน่งว่าง','No saved lineup':'ยังไม่มีแผนจัดทีม','All battlefields':'ทุกสนาม','Actual battlefield':'สนามที่ลงแข่งจริง','Attendance status':'สถานะการเข้าร่วม'})
+
+# Persistent opaque browser session; only token digests are stored in Supabase.
+from pathlib import Path
+import streamlit.components.v1 as components
+browser_session = components.declare_component('thuglife_session', path=str(Path(__file__).parent / 'session_component'))
+SESSION_TTL = 30 * 86400
+
+def token_digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+def credential_digest(value):
+    return token_digest(json.dumps(value, sort_keys=True))
+
+def issue_session(kind, identity, credential):
+    token=secrets.token_urlsafe(32)
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        sessions=get('browser_sessions',{})
+        sessions={k:v for k,v in sessions.items() if v.get('expires',0)>clock.time()}
+        old=st.session_state.get('browser_token')
+        if old: sessions.pop(token_digest(old),None)
+        sessions[token_digest(token)]={'kind':kind,'identity':identity,'credential':credential_digest(credential),'expires':clock.time()+SESSION_TTL}
+        put('browser_sessions',sessions)
+    except Exception:
+        db.rollback(); raise
+    st.session_state.browser_token=token
+    st.session_state.browser_command={'command':'set','token':token,'nonce':secrets.token_hex(8)}
+
+def revoke_session():
+    token=st.session_state.get('browser_token')
+    if token:
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            sessions=get('browser_sessions',{}); sessions.pop(token_digest(token),None); put('browser_sessions',sessions)
+        except Exception:
+            db.rollback(); raise
+    st.session_state.pop('browser_token',None)
+    st.session_state.browser_command={'command':'clear','nonce':secrets.token_hex(8)}
+
+command=st.session_state.get('browser_command',{})
+browser=browser_session(**command,key='browser_session_bridge',default=None)
+if browser is None:
+    st.stop()
+if command and browser.get('ack')!=command.get('nonce'):
+    st.stop()
+if command:
+    st.session_state.pop('browser_command',None)
+if browser.get('error'):
+    st.warning('Browser storage unavailable; refresh may require login.')
+if not st.session_state.get('browser_token') and not command:
+    token=browser.get('token')
+    if isinstance(token,str) and re.fullmatch(r'[A-Za-z0-9_-]{43}',token):
+        session=get('browser_sessions',{}).get(token_digest(token),{})
+        if session.get('expires',0)>clock.time():
+            if session.get('kind')=='admin':
+                a=account(session['identity'])
+                if a and credential_digest(a[1])==session['credential']:
+                    st.session_state.update(admin=True,admin_username=a[0],admin_token=a[1],browser_token=token)
+            elif session.get('kind')=='member':
+                m=next((m for m in get('members',[]) if m['id']==session['identity'] and m['status']=='Active' and m.get('pin')),None)
+                if m and credential_digest(m['pin'])==session['credential']:
+                    st.session_state.update(member_id=m['id'],member_token=m['pin'],browser_token=token)
+# Validate persistent sessions on each rerun, including revocation in another tab.
+if st.session_state.get('browser_token'):
+    entry=get('browser_sessions',{}).get(token_digest(st.session_state.browser_token),{})
+    if entry.get('expires',0)<=clock.time():
+        for k in ('admin','admin_username','admin_token','member_id','member_token','browser_token','login_mode'):
+            st.session_state.pop(k,None)
 
 current = account(st.session_state.get('admin_username',''))
 admin = bool(current and st.session_state.get('admin') and st.session_state.get('admin_token') == current[1])
@@ -354,13 +474,14 @@ if not admin and st.session_state.get('login_mode') == 'admin':
         brand()
         st.title(tr('Admin Login'))
         st.caption(tr('Sign in to manage THUGLIFE Analytics'))
-        with st.form('login', clear_on_submit=False):
+        with st.form('login', clear_on_submit=True):
             u = st.text_input(tr('Username'), key='ui_49_' + str('Username'))
             p = st.text_input(tr('Password'), type='password', key='ui_49_' + str('Password'))
             go = st.form_submit_button(tr('Login'), use_container_width=True)
         if go:
             record = account(u.strip())
             if record and verify(p, json.loads(record[1])):
+                issue_session('admin',record[0],record[1])
                 st.session_state.admin_username = record[0]
                 st.session_state.admin_token = record[1]
                 st.session_state.admin = True
@@ -424,6 +545,7 @@ def member_login():
                 fresh['pin4'] = True
                 db.execute('UPDATE state SET value=? WHERE key=?',(json.dumps(members,ensure_ascii=False),'members'))
             put(f'pin_attempts_{mid}', {'count':0,'until':0})
+            issue_session('member',mid,fresh['pin'])
             st.session_state.member_id = mid
             st.session_state.member_token = fresh['pin']
             st.session_state['ui_42_Menu'] = 'Dashboard'
@@ -462,8 +584,11 @@ with st.sidebar:
     st.divider()
     language_picker()
     if st.button(tr('Logout'),use_container_width=True,key='site_logout_btn'):
+        try: revoke_session()
+        except Exception:
+            st.error('Logout failed; please retry.'); st.stop()
         for k in list(st.session_state.keys()):
-            if k!='language': st.session_state.pop(k,None)
+            if k not in ('language','browser_command','browser_session_bridge'): st.session_state.pop(k,None)
         st.rerun()
 if menu=='Competitions' and st.session_state.get('calendar_open'):
     page=st.session_state['calendar_open']
@@ -473,6 +598,62 @@ E = get('events', [])
 L = get('leaves', [])
 active = [m for m in M if m['status'] == 'Active']
 names = {m['id']: m['name'] for m in M}
+TH.update({'Preferred Role':'บทบาทที่อยากเล่น','Assigned Role':'หน้าที่ที่ได้รับมอบหมาย','Recommended Role':'บทบาทแนะนำจากสถิติ','Not specified':'ยังไม่ระบุ','Insufficient data':'ข้อมูลไม่เพียงพอ','Joined date':'วันที่เข้าร่วมกิลด์','Role save failed':'บันทึกบทบาทไม่สำเร็จ กรุณาลองใหม่'})
+stat_score=statistical_power(E,get('player_statistics',[]),datetime.now(timezone(timedelta(hours=7))).date(),get('power_weights',{}))
+TH.update({'Role analysis period':'ช่วงเวลาวิเคราะห์บทบาท','Assigned role history':'ประวัติหน้าที่ที่ได้รับมอบหมาย','No assigned role recorded':'ไม่มีข้อมูลหน้าที่ที่ได้รับมอบหมาย','Latest assigned role':'หน้าที่ที่ได้รับมอบหมายล่าสุด','Save roles':'บันทึกบทบาท'})
+def analysis_period(key):
+    today=datetime.now(timezone(timedelta(hours=7))).date()
+    options={'1 week':7,'2 weeks':14,'4 weeks':28,'8 weeks':56,'12 weeks':84,'All time':0,'Custom':0}
+    period=st.selectbox(tr('Role analysis period'),list(options),format_func=tr,key=key+'_period')
+    start=today-timedelta(days=options[period]-1) if options[period] else date.min
+    end=today
+    if period=='Custom':
+        a,b=st.columns(2)
+        start=a.date_input(tr('Start'),today-timedelta(days=6),key=key+'_start')
+        end=b.date_input(tr('End'),today,key=key+'_end')
+    if start>end: st.error(tr('Invalid date range')); st.stop()
+    return start,end
+
+role_history_lineups=get('match_lineups',{})
+def assigned_history(mid,start,end,field=None):
+    lineups=role_history_lineups
+    result=[]
+    for e in sorted(E,key=lambda e:(e['date'],e.get('time','')),reverse=True):
+        if not e.get('confirmed') or not start.isoformat()<=e['date']<=end.isoformat(): continue
+        for p in lineups.get(str(e['id']),[]):
+            if field and p['field']!=field: continue
+            for slot in p['slots']:
+                if slot.get('member')!=mid: continue
+                rr=[r for r in slot.get('roles',[slot.get('role')]) if r and r!='Flexible']
+                if rr: result.append({tr('Date'):e['date'],tr('Opponent'):e['opponent'],tr('Battlefield'):tr(p['field']),tr('Assigned Role'):', '.join(role_label(r) for r in rr)})
+    return result
+
+def role_analysis(mid,start,end,field=None):
+    scorer=statistical_power(E,get('player_statistics',[]),end,get('power_weights',{}),start,end)
+    scores=role_scores(mid,field,scorer)
+    st.metric(tr('Recommended Role'),role_label(max(scores,key=scores.get)) if scores else tr('Insufficient data'))
+    st.metric(tr('Player Power'),f"{max(scores.values()):.1f} / 20" if scores else '—')
+    if scores: st.dataframe([{tr('Recommended Role'):role_label(r),tr('Player Power'):round(v,1)} for r,v in sorted(scores.items(),key=lambda x:-x[1])],hide_index=True)
+    st.subheader(tr('Assigned role history'))
+    history=assigned_history(mid,start,end,field)
+    if history: st.dataframe(history,hide_index=True)
+    else: st.info(tr('No assigned role recorded'))
+
+def role_scores(mid, field=None, scorer=None):
+    scorer=scorer or stat_score
+    out={}
+    for r in NEW_ASSIGNED_ROLES:
+        vals=[scorer(mid,[r],f) for f in ([field] if field else ['Main','Secondary'])]
+        vals=[v for v in vals if v is not None]
+        if vals: out[r]=sum(vals)/len(vals)
+    return out
+def best_role(mid,field=None,scorer=None):
+    scores=role_scores(mid,field,scorer)
+    return max(scores,key=scores.get) if scores else None
+def suitability(m,required,field):
+    vals=role_scores(m['id'],field)
+    return (sum(vals.get(r,0) for r in required)/len(required) if required else max(vals.values(),default=-1),sum(r in member_roles(m) for r in required))
+
 st.title(tr('Thuglife Dashboard') if page=='Overview' else tr(page))
 if menu=='Competitions' and page!='Calendar':
     if st.button(tr('Back to Calendar')):
@@ -512,7 +693,7 @@ def show_member_lineup(e, full=False):
     if own:
         slot=next(x for x in own['slots'] if x['member']==member['id'])
         for col,label,value in zip(st.columns(3),['Field','Raid','Party'],[own['field'],own['raid'],own['name']]): col.metric(label,value)
-        st.caption('Assigned Role: '+', '.join(role_label(r) for r in slot.get('roles',[slot['role']])))
+        st.caption(tr('Assigned Role')+': '+', '.join(role_label(r) for r in slot.get('roles',[slot['role']])))
         st.caption('Party Role: '+', '.join(role_label(r) for r in own.get('party_roles',[])))
     elif member: st.info(tr('Awaiting Lineup Assignment'))
     if full:
@@ -611,8 +792,8 @@ def place_pairs(parties, groups, eligible, restricted, member_map):
             def fit(todo, slots):
                 if not todo: return []
                 m=todo[0]
-                for j,t in enumerate(slots):
-                    if all(r=='Flexible' or r in member_roles(member_map[m]) for r in t.get('roles',[t['role']])):
+                for j,t in sorted(enumerate(slots),key=lambda jt:suitability(member_map[m],[r for r in jt[1].get('roles',[jt[1]['role']]) if r!='Flexible'],p['field']),reverse=True):
+                    if True:
                         rest=fit(todo[1:],slots[:j]+slots[j+1:])
                         if rest is not None: return [(m,t)]+rest
                 return None
@@ -787,7 +968,7 @@ elif page == 'My Dashboard' and member:
         with st.container(border=True):
             st.subheader(tr('My Next Competition'))
             show_member_lineup(upcoming[0])
-    st.caption(tr('Role') + ': ' + ', '.join(role_label(r) for r in member_roles(member)))
+    st.caption(tr('Preferred Role') + ': ' + (', '.join(role_label(r) for r in member_roles(member)) or tr('Not specified')))
     today = datetime.now(timezone(timedelta(hours=7))).date()
     periods = {'1 week':7,'2 weeks':14,'4 weeks':28,'8 weeks':56,'12 weeks':84,'All time':None,'Custom':None}
     a,b,c = st.columns(3)
@@ -802,6 +983,7 @@ elif page == 'My Dashboard' and member:
         end = b.date_input(tr('End'), today, key='personal_end')
     if start > end:
         st.error(tr('Invalid date range')); st.stop()
+    role_analysis(member['id'],start,end,None if field=='All battlefields' else field)
     events = {e['id']:e for e in E}
     records = []
     for r in get('player_statistics', []):
@@ -851,9 +1033,9 @@ elif page in ('Overview','Player Comparison'):
         n=len({r['match'] for r in rs}); return {m:sum(r['values'].get(m,0) or 0 for r in rs)/(n if avg and n else 1) for m in METRICS} if n else {}
     def trend(metric,mid=None):
         return {match_label(e):sum(r['values'].get(metric,0) or 0 for r in rr) if rr else None for e in confirmed for rr in [[r for r in rows if r['match']==e['id'] and (mid is None or r['member']==mid)]]}
-    power=weekly_party_power(E,get('player_statistics',[]),today,get('power_weights',{}),get('match_lineups',{}))
+    power=statistical_power(confirmed,allrows,today,get('power_weights',{}),start,end)
     def member_power(m):
-        vals=[power(m['id'],member_roles(m),f) for f in (['Main','Secondary'] if field=='All Fields' else [field])]; vals=[v for v in vals if v is not None]; return sum(vals)/len(vals) if vals else None
+        vals=role_scores(m['id'],None if field=='All Fields' else field,power); return max(vals.values()) if vals else None
     if page=='Overview':
         scored=[e for e in confirmed if e.get('score') and len(e['score'])==2]
         wins=sum(e['score'][0]>e['score'][1] for e in scored); losses=sum(e['score'][0]<e['score'][1] for e in scored)
@@ -957,14 +1139,21 @@ elif page in ('Overview','Player Comparison'):
             rr=[r for r in attendance if r['member']==mid]; n=sum(r['status']=='Present' for r in rr); data[f'{names[mid]} ({chr(65+i)})']=[len(rr),n,sum(r['status']=='On Leave' for r in rr),sum(r['status']=='Absent' for r in rr),f'{n/len(rr):.1%}' if rr else 'N/A']
         st.table(pd.DataFrame(data,index=['Scheduled Matches','Present','Leave','Absent','Attendance Rate']))
 elif page == 'Members':
-    st.dataframe(local_rows([{k: v for k, v in m.items() if k not in ('pin','pin4')} for m in M]))
+    start,end=analysis_period('admin_members')
+    scorer=statistical_power(E,get('player_statistics',[]),end,get('power_weights',{}),start,end)
+    table=[]
+    for m in M:
+        scores=role_scores(m['id'],scorer=scorer)
+        history=assigned_history(m['id'],start,end)
+        table.append({tr('id'):m['id'],tr('Job'):m.get('job',''),tr('Character name'):m['name'],tr('Preferred Role'):', '.join(role_label(r) for r in member_roles(m)) or tr('Not specified'),tr('Latest assigned role'):history[0][tr('Assigned Role')] if history else '—',tr('Recommended Role'):role_label(max(scores,key=scores.get)) if scores else tr('Insufficient data'),tr('Player Power'):round(max(scores.values()),1) if scores else None,tr('Status'):tr(m['status']),tr('Joined date'):display_date(m.get('joined_date',''))})
+    st.dataframe(table,hide_index=True)
     if admin:
         if st.button(tr('Add member') if not st.session_state.get('show_add_member') else tr('Cancel'), key='toggle_add_member'):
             st.session_state['show_add_member'] = not st.session_state.get('show_add_member', False)
         if st.session_state.get('show_add_member', False):
             with st.form('add'):
                 n = st.text_input(tr('Character name'), key='new_member_name')
-                rr = st.multiselect(tr('Role'), roles, default=[], format_func=role_label, key='new_member_roles', placeholder=tr('Select roles'))
+                rr = st.multiselect(tr('Preferred Role'), roles, default=[], format_func=role_label, key='new_member_roles', placeholder=tr('Select roles'))
                 job = st.selectbox(tr('Job'), ['Unknown job']+JOBS, format_func=tr)
                 go = st.form_submit_button(tr('Add member'))
             if go:
@@ -974,28 +1163,33 @@ elif page == 'Members':
                 elif any(m['name'].casefold() == n.casefold() for m in M):
                     st.error(tr('Character name already exists'))
                 else:
-                    M.append(dict(id=max(names, default=0)+1, name=n, role=(rr or ['Flexible'])[0], roles=rr or ['Flexible'], job=job, status='Active', power=None, pin=None, joined_date=str(datetime.now(timezone(timedelta(hours=7))).date())))
+                    M.append(dict(id=max(names, default=0)+1, name=n, role=(rr or ['Flexible'])[0], roles=rr, job=job, status='Active', power=None, pin=None, joined_date=str(datetime.now(timezone(timedelta(hours=7))).date())))
                     put('members', M)
                     st.session_state['show_add_member'] = False
                     st.rerun()
-        m = st.selectbox(tr('Manage member'), M, format_func=lambda m: m['name'], key='ui_75_' + str('Manage member'))
+        mid = st.selectbox(tr('Manage member'), list(names), format_func=lambda mid: names[mid], key='manage_member_id')
+        m = next((x for x in M if x['id']==mid),None)
         if m is None:
             st.info('ยังไม่มีสมาชิก กรุณาเพิ่มสมาชิกก่อน' if st.session_state.get('language', 'ไทย') in ('th', 'ไทย') else 'No members yet. Please add a member first.')
             st.stop()
         behavior_summary(m['id'])
+        role_analysis(m['id'],start,end)
         job_options=['Unknown job']+JOBS
         if m.get('job','Unknown job') not in job_options: job_options.append(m['job'])
         selected_job=st.selectbox(tr('Job'),job_options,index=job_options.index(m.get('job','Unknown job')),format_func=tr,key=f'job_{m["id"]}')
         if st.button(tr('Update job')):
             m['job']=selected_job; put('members',M); st.rerun()
         with st.form(f'edit_member_roles_{m["id"]}'):
-            selected_roles=st.multiselect(tr('Role'),roles,default=[r for r in member_roles(m) if r in roles],format_func=role_label,key=f'roles_{m["id"]}',placeholder=tr('Select roles'))
+            selected_roles=st.multiselect(tr('Preferred Role'),roles,default=[r for r in member_roles(m) if r in roles],format_func=role_label,key=f'roles_{m["id"]}',placeholder=tr('Select roles'))
             save_roles=st.form_submit_button(tr('Save roles'))
         if save_roles:
-            m['roles']=selected_roles or ['Flexible']; m['role']=m['roles'][0]
-            put('members',M)
-            st.session_state['member_roles_saved']=m['id']
-            st.rerun()
+            try:
+                save_preferred(m['id'],selected_roles)
+            except Exception:
+                st.error(tr('Role save failed'))
+            else:
+                st.session_state['member_roles_saved']=m['id']
+                st.rerun()
         if st.session_state.pop('member_roles_saved',None)==m['id']:
             st.success(tr('Saved'))
         status = st.selectbox(tr('Status'), ['Active', 'Inactive', 'Suspended', 'Left', 'Kicked'], format_func=tr, key='ui_75_' + str('Status'))
@@ -1480,8 +1674,8 @@ elif page == 'Guild League Management':
             except ValueError as exc:
                 st.error(str(exc)); st.stop()
             for p,s in sorted([(p,s) for p in P for s in p['slots'] if not s['lock'] and not p.get('party_lock') and s['member'] is None], key=lambda pair: pair[1]['role'] == 'Flexible'):
-                candidates = [m for m in eligible if m['id'] not in used and (p['field']!='Main' or m['id'] not in restricted) and (all(r=='Flexible' or r in member_roles(m) for r in s.get('roles',[s['role']])))]
-                candidates.sort(key=lambda m: m['power'] if m['power'] is not None else -1, reverse=True)
+                candidates = [m for m in eligible if m['id'] not in used and (p['field']!='Main' or m['id'] not in restricted)]
+                candidates.sort(key=lambda m: suitability(m,[r for r in s.get('roles',[s['role']]) if r!='Flexible'],p['field']),reverse=True)
                 s['member'] = candidates[0]['id'] if candidates else None
                 if s['member']:
                     used.add(s['member'])
@@ -1496,7 +1690,7 @@ elif page == 'Guild League Management':
     revision=hashlib.sha256(json.dumps([P,raids],sort_keys=True).encode()).hexdigest()
     lookup={m['id']:m for m in M}
     view=json.loads(json.dumps(P))
-    weekly_score=weekly_party_power(E,get('player_statistics',[]),datetime.now(timezone(timedelta(hours=7))).date(),get('power_weights',{}),get('match_lineups',{}))
+    weekly_score=stat_score
     for p in view:
         scores=[weekly_score(slot['member'],slot.get('roles',[slot['role']]),p['field']) for slot in p['slots'] if slot['member'] is not None]
         known=[v for v in scores if v is not None]
@@ -1560,13 +1754,17 @@ elif page == 'Guild League Management':
             st.rerun()
 elif page == 'My Profile' and member:
     st.subheader(member['name'])
-    chosen=st.multiselect(tr('Role'),roles,default=[r for r in member_roles(member) if r in roles],format_func=role_label)
-    if st.button(tr('Save roles')):
-        fresh=get('members',[])
-        for m in fresh:
-            if m['id']==member['id']:
-                m['roles']=chosen or ['Flexible']; m['role']=m['roles'][0]
-        put('members',fresh); st.rerun()
+    with st.form(f"preferred_{member['id']}"):
+        chosen=st.multiselect(tr('Preferred Role'),roles,default=member_roles(member),format_func=role_label,placeholder=tr('Select roles'))
+        submit=st.form_submit_button(tr('Save roles'))
+    if submit:
+        try: save_preferred(member['id'],chosen)
+        except Exception: st.error(tr('Role save failed'))
+        else:
+            st.session_state['preferred_saved']=member['id']; st.rerun()
+    if st.session_state.pop('preferred_saved',None)==member['id']: st.success(tr('Saved'))
+    start,end=analysis_period('member_profile')
+    role_analysis(member['id'],start,end)
 elif page == 'Role Management' and admin:
     st.dataframe([{tr('Role'):role_label(r)} for r in roles],hide_index=True,use_container_width=True)
     target=st.selectbox(tr('Role'),['']+roles,format_func=lambda r:role_label(r) if r else tr('Add role'))
@@ -1667,7 +1865,9 @@ elif page == 'Change Password' and admin:
             token = json.dumps(hashed(new))
             db.execute('UPDATE admin_accounts SET password=? WHERE username=? AND password=?',(token,current[0],current[1]))
             db.commit()
+            issue_session('admin',current[0],token)
             st.session_state.admin_token = token
+            st.rerun()
             st.success(tr('Changed'))
         else:
             st.error(tr('Password mismatch or invalid current password'))
