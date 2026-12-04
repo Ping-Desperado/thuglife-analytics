@@ -34,9 +34,14 @@ st.markdown("""<style>
 </style>""", unsafe_allow_html=True)
 def brand():
     st.markdown("""<div style="display:flex;align-items:center;gap:12px;margin:8px 0 20px"><svg width="48" height="54" viewBox="0 0 48 54" xmlns="http://www.w3.org/2000/svg"><path d="M24 2L45 10V29Q45 43 24 52Q3 43 3 29V10Z" fill="#172033" stroke="#D4AF37" stroke-width="2"/><path d="M11 15H37V21H27V39H21V21H11Z" fill="#D4AF37"/></svg><div><div style="font-size:24px;font-weight:900;letter-spacing:1px;color:#D4AF37">THUGLIFE</div><div style="font-size:10px;letter-spacing:3px;opacity:.8">GUILD ANALYTICS</div></div></div>""", unsafe_allow_html=True)
-with st.sidebar:
- brand()
- st.radio('Language / ภาษา', ['English','ไทย'], key='language', horizontal=True)
+def language_picker():
+    st.radio('Language / ภาษา', ['English','ไทย'], key='language_picker', horizontal=True,
+             index=0 if st.session_state.get('language','English') == 'English' else 1,
+             on_change=lambda: st.session_state.update(language=st.session_state.language_picker))
+
+def hide_sidebar():
+    st.markdown('''<style>[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"], [data-testid="stExpandSidebarButton"] {display:none!important;}</style>''', unsafe_allow_html=True)
+
 
 db = sqlite3.connect('thuglife_demo.sqlite3', timeout=20)
 db.execute('CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT)')
@@ -110,18 +115,6 @@ def seed_demo_matches():
 
 seed_demo_matches()
 
-if not st.session_state.get('access'):
-    brand()
-    with st.form('gate'):
-        p = st.text_input(tr('Access Code'), type='password', key='ui_23_' + str('Access Code'))
-        go = st.form_submit_button(tr('Enter'))
-    if go:
-        if verify(p, get('access', [])):
-            st.session_state.access = True
-            st.rerun()
-        else:
-            st.error(tr('Invalid code'))
-    st.stop()
 current = account(st.session_state.get('admin_username',''))
 admin = bool(current and st.session_state.get('admin') and st.session_state.get('admin_token') == current[1])
 if not admin:
@@ -132,18 +125,8 @@ def clear_identity():
     for k in ('admin','admin_username','admin_token','member_id','member_token','show_admin_login','login_mode','login_character','ui_42_Menu','ui_42_Page','personal_period'):
         st.session_state.pop(k, None)
 
-with st.sidebar:
-    if admin:
-        st.caption(f"{current[0]} — {tr('Super Admin' if current[2] else 'Admin')}")
-        if st.button(tr('Admin Logout'), use_container_width=True, key='admin_logout_btn'):
-            clear_identity()
-            st.rerun()
-    if st.button(tr('Logout'), use_container_width=True, key='site_logout_btn'):
-        for k in list(st.session_state.keys()):
-            if k != 'language': st.session_state.pop(k, None)
-        st.rerun()
-
 if not admin and not st.session_state.get('member_id') and not st.session_state.get('login_mode'):
+    hide_sidebar()
     _, center, _ = st.columns([1,2,1])
     with center:
         brand()
@@ -155,10 +138,32 @@ if not admin and not st.session_state.get('member_id') and not st.session_state.
         if st.button(tr('Member Login'), use_container_width=True, type='primary', key='member_login_btn'):
             st.session_state.login_mode = 'member'
             st.rerun()
+        language_picker()
+    st.stop()
+if not admin and not st.session_state.get('access') and st.session_state.get('login_mode'):
+    hide_sidebar()
+    _, center, _ = st.columns([1,2,1])
+    with center:
+        brand()
+        with st.form('gate'):
+            p = st.text_input(tr('Access Code'), type='password')
+            go = st.form_submit_button(tr('Enter'), use_container_width=True)
+        if go:
+            if verify(p, get('access', [])):
+                st.session_state.access = True
+                st.rerun()
+            else:
+                st.error(tr('Invalid code'))
+        if st.button(tr('Back to login selection'), use_container_width=True):
+            clear_identity()
+            st.rerun()
+        language_picker()
     st.stop()
 if not admin and st.session_state.get('login_mode') == 'admin':
+    hide_sidebar()
     _, center, _ = st.columns([1, 2, 1])
     with center:
+        brand()
         st.title(tr('Admin Login'))
         st.caption(tr('Sign in to manage THUGLIFE Analytics'))
         with st.form('login', clear_on_submit=False):
@@ -178,6 +183,7 @@ if not admin and st.session_state.get('login_mode') == 'admin':
         if st.button(tr('Cancel'), use_container_width=True, key='ui_54_' + str('Cancel')):
             clear_identity()
             st.rerun()
+        language_picker()
     st.stop()
 def signed_member():
     return next((m for m in get('members', []) if m['id']==st.session_state.get('member_id') and m['status']=='Active' and m.get('pin') and m['pin']==st.session_state.get('member_token')), None)
@@ -188,6 +194,7 @@ def valid_pin(pin):
 def member_login():
     _, center, _ = st.columns([1,2,1])
     with center:
+        brand()
         st.title(tr('Member Login'))
         candidates = [m for m in get('members', []) if m['status']=='Active']
         if not candidates:
@@ -240,6 +247,7 @@ def member_login():
 
 member = signed_member()
 if not admin and not member:
+    hide_sidebar()
     if st.session_state.get('login_mode') != 'member':
         clear_identity()
         st.rerun()
@@ -249,7 +257,21 @@ if not admin and not member:
         if st.button(tr('Back to login selection'), use_container_width=True):
             clear_identity()
             st.rerun()
+        language_picker()
     st.stop()
+with st.sidebar:
+    brand()
+    language_picker()
+    if admin:
+        st.caption(f"{current[0]} — {tr('Super Admin' if current[2] else 'Admin')}")
+        if st.button(tr('Admin Logout'), use_container_width=True, key='admin_logout_btn'):
+            clear_identity()
+            st.rerun()
+    if st.button(tr('Logout'), use_container_width=True, key='site_logout_btn'):
+        for k in list(st.session_state.keys()):
+            if k != 'language': st.session_state.pop(k, None)
+        st.rerun()
+
 with st.sidebar:
     if member:
         st.caption(tr('Signed in as') + ': ' + member['name'])
