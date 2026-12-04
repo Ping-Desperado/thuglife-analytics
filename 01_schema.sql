@@ -1,0 +1,10 @@
+BEGIN;
+CREATE SCHEMA IF NOT EXISTS thuglife_production;
+REVOKE ALL ON SCHEMA thuglife_production FROM PUBLIC, anon, authenticated;
+CREATE TABLE IF NOT EXISTS thuglife_production.state (key text PRIMARY KEY, value text NOT NULL);
+CREATE TABLE IF NOT EXISTS thuglife_production.admin_accounts (username text PRIMARY KEY, password text NOT NULL, super_admin integer NOT NULL DEFAULT 0 CHECK (super_admin IN (0,1)));
+CREATE UNIQUE INDEX IF NOT EXISTS one_owner ON thuglife_production.admin_accounts (super_admin) WHERE super_admin=1;
+ALTER TABLE thuglife_production.state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE thuglife_production.admin_accounts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON ALL TABLES IN SCHEMA thuglife_production FROM PUBLIC, anon, authenticated;
+COMMIT;
