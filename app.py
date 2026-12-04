@@ -29,16 +29,31 @@ admin=st.session_state.get('admin',False)
 with st.sidebar:
  st.title('THUGLIFE')
  if not admin:
-  with st.form('login'):
-   u=st.text_input('Username'); p=st.text_input('Password',type='password'); go=st.form_submit_button('Admin Login')
-  if go:
-   if u=='admin' and verify(p,get('admin',[])): st.session_state.admin=True; st.rerun()
-   else: st.error('Invalid credentials')
+  if st.button('Admin Login', use_container_width=True):
+   st.session_state.show_admin_login=True; st.rerun()
+ else:
+  st.caption('Signed in as Admin')
+  if st.button('Admin Logout', use_container_width=True):
+   st.session_state.admin=False; st.session_state.show_admin_login=False; st.rerun()
  if st.button('Logout'):
   st.session_state.clear(); st.rerun()
  menus={'Dashboard':['Overview'],'Competitions':['Calendar','Match Results'],'Analytics':['Match Comparison'],'Guild Management':['Members','Leave History'],'Party Management':['Party Builder','Presets'],'My Account':['My Leave','Registration'],'Administration':['Settings']}
  if not admin: menus.pop('Administration')
  menu=st.radio('Menu',list(menus)); page=st.radio('Page',menus[menu])
+if not admin and st.session_state.get('show_admin_login',False):
+ _, center, _ = st.columns([1, 2, 1])
+ with center:
+  st.title('Admin Login')
+  st.caption('Sign in to manage THUGLIFE Analytics')
+  with st.form('login',clear_on_submit=False):
+   u=st.text_input('Username'); p=st.text_input('Password',type='password'); go=st.form_submit_button('Login',use_container_width=True)
+  if go:
+   if u=='admin' and verify(p,get('admin',[])):
+    st.session_state.admin=True; st.session_state.show_admin_login=False; st.rerun()
+   else: st.error('Invalid credentials')
+  if st.button('Cancel',use_container_width=True):
+   st.session_state.show_admin_login=False; st.rerun()
+ st.stop()
 M=get('members',[]); E=get('events',[]); L=get('leaves',[]); R=get('registrations',[])
 active=[m for m in M if m['status']=='Active']; names={m['id']:m['name'] for m in M}
 st.title(page); st.caption('LOCAL PROTOTYPE • Synthetic demo data • Not connected to Supabase')
