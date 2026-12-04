@@ -9,6 +9,7 @@ TH.update({'Admin Management':'จัดการผู้ดูแลระบ�
 TH.update({'Reset Admin Password':'รีเซ็ตรหัสผ่านผู้ดูแลระบบ','Select admin':'เลือกผู้ดูแลระบบ','Your current password':'รหัสผ่านปัจจุบันของคุณ','Password reset successfully':'รีเซ็ตรหัสผ่านสำเร็จ','No eligible admins':'ไม่มีบัญชีผู้ดูแลที่สามารถรีเซ็ตรหัสผ่านได้'})
 TH.update({'Member Login':'เข้าสู่ระบบสมาชิก','Set PIN':'ตั้ง PIN','Confirm PIN':'ยืนยัน PIN','PIN must contain exactly 4 digits':'PIN ต้องเป็นตัวเลข 4 หลัก','PIN mismatch':'PIN ไม่ตรงกัน','Invalid PIN':'PIN ไม่ถูกต้อง','Select character':'เลือกตัวละคร','No active characters':'ไม่มีตัวละครที่ใช้งาน','Legacy PIN':'PIN เดิม','Too many attempts. Try again later.':'ลองผิดหลายครั้ง กรุณารอสักครู่','Signed in as':'เข้าสู่ระบบเป็น','Change character':'เปลี่ยนตัวละคร','Character already registered. Please sign in.':'ตัวละครนี้ลงทะเบียนแล้ว กรุณาเข้าสู่ระบบ','Select match and sign in':'เลือกการแข่งขันและเข้าสู่ระบบสมาชิก'})
 TH.update({'My Dashboard':'สถิติของฉัน','Period':'ช่วงเวลา','1 week':'1 สัปดาห์','2 weeks':'2 สัปดาห์','4 weeks':'4 สัปดาห์','8 weeks':'8 สัปดาห์','12 weeks':'12 สัปดาห์','All time':'ข้อมูลทั้งหมด','Custom':'กำหนดวันที่เอง','All battlefields':'ทุกสนาม','No personal statistics in this period':'ไม่มีสถิติส่วนตัวในช่วงเวลานี้','Match history':'ประวัติการแข่งขัน','Personal statistics':'สถิติส่วนตัว','Save player statistics':'บันทึกสถิติผู้เล่น','Invalid date range':'ช่วงวันที่ไม่ถูกต้อง','Total':'รวม','Average per match':'เฉลี่ยต่อการแข่งขัน','Display mode':'รูปแบบการแสดงผล','Recorded matches':'การแข่งขันที่มีสถิติ','Player statistics entry':'บันทึกสถิติรายบุคคล','No recorded data':'ยังไม่มีข้อมูล','Trend':'แนวโน้ม'})
+TH.update({'Choose login type':'เลือกประเภทการเข้าสู่ระบบ','Back to login selection':'กลับไปเลือกประเภทการเข้าสู่ระบบ','Member':'สมาชิก'})
 METRICS = ['Kill','Assist','Player Damage','Building Damage','Heal','Endure','Deaths','Revive','Monster','Flag Repair','Boss Kill','Boss Damage']
 def tr(value):
  if st.session_state.get('language','English') != 'ไทย' or not isinstance(value,str): return value
@@ -70,6 +71,45 @@ def account(u):
 roles = ['Tank', 'Healer', 'DPS', 'CC', 'Dispel', 'Protector', 'Objective', 'Flexible']
 if get('members', None) is None:
     put('members', [dict(id=i, name=f'Demo {i:03}', role=roles[(i - 1) % 7], status='Active', power=i * 37 % 100, pin=None) for i in range(1, 151)])
+def seed_demo_matches():
+    import random
+    if get('demo_matches_seeded_v1', False):
+        return
+    rng = random.Random(20261204)
+    members = [m for m in get('members', []) if re.fullmatch(r'Demo \d{3}', m['name'])][:150]
+    if not members:
+        return
+    events = get('events', [])
+    records = get('player_statistics', [])
+    today = datetime.now(timezone(timedelta(hours=7))).date()
+    latest = today - timedelta(days=(today.weekday()+1)%7 or 7)
+    opponents = ['Demo MoonShade','Demo Onyx','Demo Myst','Demo Salt888','Demo Eclipse','Demo Nova','Demo Phoenix','Demo Titans','Demo Shadow','Demo Valor']
+    for i, opponent in enumerate(opponents):
+        tag = f'demo_history_{i+1}'
+        if any(e.get('demo_key') == tag for e in events):
+            continue
+        mid = max((e['id'] for e in events), default=0)+1
+        day = latest-timedelta(weeks=i)
+        team = members[:]
+        rng.shuffle(team)
+        totals = dict.fromkeys(METRICS,0)
+        for j,m in enumerate(team):
+            role=m['role']
+            k=rng.randint(0,35) if role=='DPS' else rng.randint(0,12)
+            v=dict(zip(METRICS,[k,rng.randint(5,100),rng.randint(500000,18000000)*(2 if role=='DPS' else 1),rng.randint(0,3500000),rng.randint(5000000,25000000) if role=='Healer' else rng.randint(0,500000),rng.randint(10000000,45000000) if role=='Tank' else rng.randint(500000,12000000),rng.randint(0,18),rng.randint(3,30) if role=='Healer' else rng.randint(0,3),rng.randint(0,40),rng.randint(0,25),rng.randint(0,2),rng.randint(0,8000000)]))
+            records.append(dict(match=mid,member=m['id'],battlefield='Main' if j<60 else 'Secondary',values=v))
+            for metric in METRICS: totals[metric]+=v[metric]
+        a,b=round(rng.uniform(35,95),2),round(rng.uniform(0,30),2)
+        if i in (2,5,8): a,b=b,a
+        events.append(dict(id=mid,date=str(day),time='20:00:00',opponent=opponent,score=[a,b],stats=[{'Metric':k,'THUGLIFE':v,'Opponent':round(v*rng.uniform(.65,1.35))} for k,v in totals.items()],demo_key=tag))
+    events.sort(key=lambda e:(e['date'],e['time']),reverse=True)
+    # Commit the seed and its marker together; preserve existing rows.
+    with db:
+        for key,value in [('events',events),('player_statistics',records),('demo_matches_seeded_v1',True)]:
+            db.execute('INSERT OR REPLACE INTO state VALUES (?,?)',(key,json.dumps(value,ensure_ascii=False)))
+
+seed_demo_matches()
+
 if not st.session_state.get('access'):
     brand()
     with st.form('gate'):
@@ -88,21 +128,35 @@ if not admin:
     st.session_state.admin = False
     st.session_state.pop('admin_username', None)
     st.session_state.pop('admin_token', None)
+def clear_identity():
+    for k in ('admin','admin_username','admin_token','member_id','member_token','show_admin_login','login_mode','login_character','ui_42_Menu','ui_42_Page','personal_period'):
+        st.session_state.pop(k, None)
+
 with st.sidebar:
-    if not admin:
-        if st.button(tr('Admin Login'), use_container_width=True, key='admin_login_btn'):
-            st.session_state.show_admin_login = True
-            st.rerun()
-    else:
+    if admin:
         st.caption(f"{current[0]} — {tr('Super Admin' if current[2] else 'Admin')}")
         if st.button(tr('Admin Logout'), use_container_width=True, key='admin_logout_btn'):
-            st.session_state.admin = False
-            st.session_state.show_admin_login = False
+            clear_identity()
             st.rerun()
     if st.button(tr('Logout'), use_container_width=True, key='site_logout_btn'):
-        [st.session_state.pop(k, None) for k in list(st.session_state.keys()) if k != 'language']
+        for k in list(st.session_state.keys()):
+            if k != 'language': st.session_state.pop(k, None)
         st.rerun()
-if not admin and st.session_state.get('show_admin_login', False):
+
+if not admin and not st.session_state.get('member_id') and not st.session_state.get('login_mode'):
+    _, center, _ = st.columns([1,2,1])
+    with center:
+        brand()
+        st.title(tr('Choose login type'))
+        if st.button(tr('Admin Login'), use_container_width=True, key='admin_login_btn'):
+            st.session_state.login_mode = 'admin'
+            st.session_state.show_admin_login = True
+            st.rerun()
+        if st.button(tr('Member Login'), use_container_width=True, type='primary', key='member_login_btn'):
+            st.session_state.login_mode = 'member'
+            st.rerun()
+    st.stop()
+if not admin and st.session_state.get('login_mode') == 'admin':
     _, center, _ = st.columns([1, 2, 1])
     with center:
         st.title(tr('Admin Login'))
@@ -122,7 +176,7 @@ if not admin and st.session_state.get('show_admin_login', False):
             else:
                 st.error(tr('Invalid credentials'))
         if st.button(tr('Cancel'), use_container_width=True, key='ui_54_' + str('Cancel')):
-            st.session_state.show_admin_login = False
+            clear_identity()
             st.rerun()
     st.stop()
 def signed_member():
@@ -186,7 +240,15 @@ def member_login():
 
 member = signed_member()
 if not admin and not member:
+    if st.session_state.get('login_mode') != 'member':
+        clear_identity()
+        st.rerun()
     member_login()
+    _, center, _ = st.columns([1,2,1])
+    with center:
+        if st.button(tr('Back to login selection'), use_container_width=True):
+            clear_identity()
+            st.rerun()
     st.stop()
 with st.sidebar:
     if member:
