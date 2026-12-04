@@ -229,6 +229,22 @@ TH.update({'Dashboard': 'ภาพรวมกิลด์', 'My Dashboard': '�
 
 TH.update({'Select roles':'เลือกบทบาท','Character name is required':'กรุณาระบุชื่อตัวละคร','Character name already exists':'ชื่อตัวละครนี้มีอยู่แล้ว'})
 
+
+TH.update({'Period':'ช่วงเวลา','Last 7 Days':'ย้อนหลัง 7 วัน','Last 2 Weeks':'ย้อนหลัง 2 สัปดาห์','Last 4 Weeks':'ย้อนหลัง 4 สัปดาห์','Last 8 Weeks':'ย้อนหลัง 8 สัปดาห์','Last 12 Weeks':'ย้อนหลัง 12 สัปดาห์','All Time':'ข้อมูลทั้งหมด','Custom Date':'กำหนดวันที่เอง','Invalid date range':'ช่วงวันที่ไม่ถูกต้อง','All Fields':'ทุกสนาม','All':'ทั้งหมด','Guild League':'กิลด์ลีก','All Competitions':'ทุกการแข่งขัน','Guild War':'กิลด์วอร์','Mirror World':'มิติกระจก','Total Statistics':'สถิติรวม','Average per Match':'ค่าเฉลี่ยต่อการแข่งขัน','Player A':'ผู้เล่น A','Player B':'ผู้เล่น B','N/A':'ไม่มีข้อมูล','Score':'คะแนน','Share':'สัดส่วน','Scheduled Matches':'การแข่งขันตามกำหนด','Present':'เข้าร่วม','Leave':'ลา','Absent':'ขาด','Attendance Rate':'อัตราการเข้าร่วม','Confirmed result':'ยืนยันผลแล้ว','Pending confirmation':'รอยืนยันผล','Performance Metrics':'ตัวชี้วัดผลงาน','Top Comparison':'เปรียบเทียบผู้เล่นอันดับสูงสุด','Export CSV':'ส่งออก CSV','Relative share of both guilds in this match; Deaths reversed; equal zero values = 50.':'สัดส่วนของทั้งสองกิลด์ในการแข่งขันนี้ โดยการเสียชีวิตยิ่งน้อยยิ่งดี และหากทั้งคู่เป็นศูนย์จะได้ 50 เท่ากัน','N/A: guild statistics not recorded for this field. Enter field totals in Match Results.':'ยังไม่มีสถิติกิลด์สำหรับสนามนี้','No player statistics for this guild in this field.':'ไม่มีสถิติผู้เล่นของกิลด์นี้ในสนามที่เลือก'})
+
+def comparison_bars(values, left_name, right_name, average=False):
+    from html import escape
+    def fmt(v):
+        return escape(tr('N/A')) if v is None else f'{v:,.1f}' if average else f'{v:,.0f}'
+    st.markdown(f'<div style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:16px"><span>{escape(str(left_name))}</span><span>{escape(str(right_name))}</span></div>',unsafe_allow_html=True)
+    for m,x,y in values:
+        valid=x is not None and y is not None
+        total=abs(x)+abs(y) if valid else 0
+        l=100*abs(x)/total if total else 0; r=100*abs(y)/total if total else 0
+        lc='#ff7900' if valid and (x<y if m=='Deaths' else x>y) else '#a3a3a3'
+        rc='#ff7900' if valid and (y<x if m=='Deaths' else y>x) else '#a3a3a3'
+        st.markdown(f'<div style="margin-bottom:14px"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;font-size:14px;margin-bottom:6px"><span>{fmt(x)}</span><span style="text-align:center">{escape(tr(m))}</span><span style="text-align:right">{fmt(y)}</span></div><div style="display:flex;gap:10px"><div style="flex:1;background:#292d34;height:10px;border-radius:6px;display:flex;justify-content:flex-end;overflow:hidden"><div style="width:{l}%;background:{lc}"></div></div><div style="flex:1;background:#292d34;height:10px;border-radius:6px;overflow:hidden"><div style="width:{r}%;height:100%;background:{rc}"></div></div></div></div>',unsafe_allow_html=True)
+
 def tr(value):
  if not isinstance(value,str): return value
  meta=globals().get('role_meta',{}).get(value,{})
@@ -586,7 +602,7 @@ with st.sidebar:
     st.caption(f"{current[0]} — {tr('Super Admin' if current[2] else 'Admin')}" if admin else member['name']+' — '+tr('Member')+' · '+member.get('job',''))
     menus = {'Dashboard':['Overview'],'Competitions':['Calendar'],'Match Comparison':['Match Comparison'],'Player Comparison':['Player Comparison']}
     if admin:
-        menus.update({'Guild Management':['Members','Party Pairing','Leave History','Role Management','Member Reports','Contact Evaluation','Report Categories'],'Guild League Management':['Guild League Management','Lineup History'],'Admin Management':['Admin Management','Change Password']})
+        menus.update({'Guild Management':['Members','Party Pairing','Leave History','Role Management','Member Reports','Report Categories'],'Guild League Management':['Guild League Management','Lineup History'],'Admin Management':['Admin Management','Change Password']})
     else:
         menus={'Dashboard':['Overview'],'My Dashboard':['My Dashboard'],'My Lineup':['My Lineup'],**{k:v for k,v in menus.items() if k!='Dashboard'},'Member Reporting':['Report Member','My Submitted Reports','My Behavior History'],'My Account':['My Profile','My Leave']}
     menu=st.session_state.get('ui_42_Menu',st.query_params.get('menu','Dashboard'))
@@ -1069,17 +1085,17 @@ elif page in ('Overview','Player Comparison'):
     from html import escape
     today=datetime.now(timezone(timedelta(hours=7))).date()
     periods={'Last 7 Days':7,'Last 2 Weeks':14,'Last 4 Weeks':28,'Last 8 Weeks':56,'Last 12 Weeks':84,'All Time':0,'Custom Date':0}
-    period=st.selectbox('Period',list(periods),index=2 if page=='Overview' else 0,key='period_'+page)
+    period=st.selectbox(tr('Period'),list(periods),format_func=tr,index=2 if page=='Overview' else 0,key='period_'+page)
     start=today-timedelta(days=periods[period]-1) if periods[period] else date.min; end=today
     if period=='Custom Date':
-        a,b=st.columns(2); start=a.date_input('Start',today-timedelta(days=6)); end=b.date_input('End',today)
-    if start>end: st.error('Invalid date range'); st.stop()
+        a,b=st.columns(2); start=a.date_input(tr('Start'),today-timedelta(days=6)); end=b.date_input(tr('End'),today)
+    if start>end: st.error(tr('Invalid date range')); st.stop()
     confirmed=sorted([e for e in E if e.get('confirmed') and start.isoformat()<=e['date']<=end.isoformat()],key=lambda e:(e['date'],e.get('time','')))
     if page=='Player Comparison':
-        kind=st.selectbox(tr('Competition Type'),['Guild League','All Competitions','Guild War','Mirror World'])
+        kind=st.selectbox(tr('Competition Type'),['Guild League','All Competitions','Guild War','Mirror World'],format_func=tr)
         if kind!='All Competitions': confirmed=[e for e in confirmed if e.get('type','Guild League')==kind]
     ids={e['id'] for e in confirmed}; allrows=[r for r in get('player_statistics',[]) if r['match'] in ids]
-    field=st.radio('Battlefield',['All Fields','Main','Secondary'],horizontal=True)
+    field=st.radio(tr('Battlefield'),['All Fields','Main','Secondary'],format_func=tr,horizontal=True)
     rows=[r for r in allrows if field=='All Fields' or r['battlefield']==field]
     attendance=[r for e in confirmed for r in e.get('attendance',[])]
     def totals(rs,avg=False):
@@ -1111,7 +1127,7 @@ elif page in ('Overview','Player Comparison'):
             fig.update_layout(font_family="Noto Sans Thai"); st.plotly_chart(fig,use_container_width=True)
         with st.container(border=True):
             st.subheader(tr('Guild Overview'))
-            cards=[('Active Members',str(len(active)),'Guild members'),('Competitions',str(len(confirmed)),'Completed matches'),('Win Rate',f'{wins/len(scored):.0%}' if scored else 'N/A',f'{wins}W / {losses}L / {len(scored)-wins-losses}D'),('Attendance Rate',f'{present/len(attendance):.1%}' if attendance else 'N/A','Confirmed attendance'),('Average Attendance',f'{present/len(attended):.0f} / {len(attendance)/len(attended):.0f}' if attended else 'N/A','Players per match'),('Win Streak',str(streak),'Consecutive victories')]
+            cards=[('Active Members',str(len(active)),'Guild members'),('Competitions',str(len(confirmed)),'Completed matches'),('Win Rate',f'{wins/len(scored):.0%}' if scored else tr('N/A'),f'{wins}W / {losses}L / {len(scored)-wins-losses}D'),('Attendance Rate',f'{present/len(attendance):.1%}' if attendance else tr('N/A'),'Confirmed attendance'),('Average Attendance',f'{present/len(attended):.0f} / {len(attendance)/len(attended):.0f}' if attended else tr('N/A'),'Players per match'),('Win Streak',str(streak),'Consecutive victories')]
             for i in (0,3):
                 for c,(label,value,detail) in zip(st.columns(3),cards[i:i+3]):
                     with c:
@@ -1166,31 +1182,31 @@ elif page in ('Overview','Player Comparison'):
             if segments: markup('<div style="display:flex;height:14px;border-radius:8px;overflow:hidden;margin:12px 0">'+''.join(segments)+'</div>')
             st.caption(tr('Attendance Trend')); line_chart({match_label(e):100*sum(r['status']=='Present' for r in e['attendance'])/len(e['attendance']) for e in attended},'Attendance','#16a34a',True)
     else:
-        avg=st.radio(tr('Statistics'),['Total Statistics','Average per Match'],horizontal=True)=='Average per Match'
+        avg=st.radio(tr('Statistics'),['Total Statistics','Average per Match'],format_func=tr,horizontal=True)=='Average per Match'
         if len(M)<2: st.info(tr('At least two players required')); st.stop()
         chosen=[]; values=[]
         for i,c in enumerate(st.columns(2)):
             with c:
-                mid=st.selectbox(f'Player {chr(65+i)}',list(names),index=i,format_func=lambda x:names[x]); m=next(m for m in M if m['id']==mid); chosen.append(mid); rs=[r for r in rows if r['member']==mid]; values.append(totals(rs,avg))
+                mid=st.selectbox(tr(f'Player {chr(65+i)}'),list(names),index=i,format_func=lambda x:names[x]); m=next(m for m in M if m['id']==mid); chosen.append(mid); rs=[r for r in rows if r['member']==mid]; values.append(totals(rs,avg))
                 with st.container(border=True):
-                    st.subheader(m['name']); st.caption(m.get('job','')+' · '+', '.join(member_roles(m))); st.metric(tr('Matches Played'),len({r['match'] for r in rs})); v=member_power(m); st.metric(tr('Player Power'),f'{v:.1f} / 20' if v is not None else 'N/A')
+                    st.subheader(m['name']); st.caption(m.get('job','')+' · '+', '.join(role_label(r) for r in member_roles(m))); st.metric(tr('Matches Played'),len({r['match'] for r in rs})); v=member_power(m); st.metric(tr('Player Power'),f'{v:.1f} / 20' if v is not None else tr('N/A'))
         st.subheader(tr('Head-to-Head Statistics')); radar=[[],[]]
+        comparison_bars([(m,values[0].get(m),values[1].get(m)) for m in METRICS],names[chosen[0]],names[chosen[1]],avg)
         for metric in METRICS:
-            a,b=[v.get(metric) for v in values]; c,d,f=st.columns([2,2,2]); c.write(f'{a:,.1f}' if a is not None else 'N/A'); d.write(metric); f.write(f'{b:,.1f}' if b is not None else 'N/A')
+            a,b=[v.get(metric) for v in values]
             if a is None or b is None: radar[0].append(None); radar[1].append(None); continue
-            mx=max(a,b,1); ca='#f59e0b' if (a<b if metric=='Deaths' else a>b) else '#9ca3af'; cb='#f59e0b' if (b<a if metric=='Deaths' else b>a) else '#9ca3af'
-            st.markdown(f'<div style="display:flex;gap:8px"><div style="flex:1;background:#8882;display:flex;justify-content:flex-end"><div style="width:{a/mx*100}%;height:9px;background:{ca}"></div></div><div style="flex:1;background:#8882"><div style="width:{b/mx*100}%;height:9px;background:{cb}"></div></div></div>',unsafe_allow_html=True)
+            mx=max(a,b,1)
             for j,v in enumerate([a,b]): radar[j].append(100*(1-v/mx) if metric=='Deaths' else 100*v/mx)
         st.subheader(tr('Radar Comparison')); fig=go.Figure()
         for j,color in enumerate(['#f59e0b','#3b82f6']):
             raw=[values[j].get(m) for m in METRICS]
-            fig.add_trace(go.Scatterpolar(r=radar[j]+radar[j][:1],theta=METRICS+METRICS[:1],customdata=raw+raw[:1],fill='toself',name=names[chosen[j]],line=dict(color=color,width=2),fillcolor=['rgba(245,158,11,0.16)','rgba(59,130,246,0.16)'][j],hovertemplate='%{theta}: %{customdata:,.1f}<br>Score: %{r:.1f}<extra>%{fullData.name}</extra>'))
+            fig.add_trace(go.Scatterpolar(r=radar[j]+radar[j][:1],theta=[tr(m) for m in METRICS+METRICS[:1]],customdata=raw+raw[:1],fill='toself',name=names[chosen[j]],line=dict(color=color,width=2),fillcolor=['rgba(245,158,11,0.16)','rgba(59,130,246,0.16)'][j],hovertemplate='%{theta}: %{customdata:,.1f}<br>'+tr('Score')+': %{r:.1f}<extra>%{fullData.name}</extra>'))
         fig.update_layout(template='plotly_dark',paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',font=dict(color='#e2e8f0'),polar=dict(bgcolor='rgba(0,0,0,0)',gridshape='linear',radialaxis=dict(range=[0,100],tickvals=[20,40,60,80,100],gridcolor='#475569',linecolor='#475569',tickfont=dict(color='#94a3b8',size=10)),angularaxis=dict(gridcolor='#475569',linecolor='#475569',tickfont=dict(color='#e2e8f0',size=12),rotation=90,direction='clockwise')),height=550,margin=dict(l=90,r=90,t=45,b=75),legend=dict(orientation='h',x=0.5,xanchor='center',y=-0.12,yanchor='top')); fig.update_layout(font_family="Noto Sans Thai"); st.plotly_chart(fig,use_container_width=True)
-        st.subheader(tr('Performance Trend')); metric=st.selectbox('Metric',METRICS,key='player_trend'); st.line_chart(pd.DataFrame({f'{names[mid]} ({chr(65+i)})':trend(metric,mid) for i,mid in enumerate(chosen)}))
+        st.subheader(tr('Performance Trend')); metric=st.selectbox(tr('Metric'),METRICS,format_func=tr,key='player_trend'); st.line_chart(pd.DataFrame({f'{names[mid]} ({chr(65+i)})':trend(metric,mid) for i,mid in enumerate(chosen)}))
         st.subheader(tr('Attendance Comparison')); data={}
         for i,mid in enumerate(chosen):
-            rr=[r for r in attendance if r['member']==mid]; n=sum(r['status']=='Present' for r in rr); data[f'{names[mid]} ({chr(65+i)})']=[len(rr),n,sum(r['status']=='On Leave' for r in rr),sum(r['status']=='Absent' for r in rr),f'{n/len(rr):.1%}' if rr else 'N/A']
-        st.table(pd.DataFrame(data,index=['Scheduled Matches','Present','Leave','Absent','Attendance Rate']))
+            rr=[r for r in attendance if r['member']==mid]; n=sum(r['status']=='Present' for r in rr); data[f'{names[mid]} ({chr(65+i)})']=[len(rr),n,sum(r['status']=='On Leave' for r in rr),sum(r['status']=='Absent' for r in rr),f'{n/len(rr):.1%}' if rr else tr('N/A')]
+        st.table(pd.DataFrame(data,index=[tr(k) for k in ['Scheduled Matches','Present','Leave','Absent','Attendance Rate']]))
 elif page == 'Members':
     start,end=analysis_period('admin_members')
     scorer=statistical_power(E,get('player_statistics',[]),end,get('power_weights',{}),start,end)
@@ -1330,12 +1346,12 @@ elif page == 'Match Comparison':
     e=choose_event()
     if e:
         guild=e['opponent']
-        st.caption('Confirmed result' if e.get('confirmed') else 'Pending confirmation')
+        st.caption(tr('Confirmed result' if e.get('confirmed') else 'Pending confirmation'))
         if 'score' in e:
             for col,label,value in zip(st.columns(2),['Thuglife',guild],e['score']):
                 col.metric(label,f'{value:.2f}%')
-        field=st.radio('Battlefield',['All','Main','Secondary'],horizontal=True,key='cmp_field')
-        metrics=st.multiselect('Performance Metrics',METRICS,default=METRICS,key='cmp_metrics')
+        field=st.radio(tr('Battlefield'),['All','Main','Secondary'],format_func=tr,horizontal=True,key='cmp_field')
+        metrics=st.multiselect(tr('Performance Metrics'),METRICS,format_func=tr,default=METRICS,key='cmp_metrics')
         fields=e.get('field_stats',{})
         recorded=e.get('stats',[]) if field=='All' else fields.get(field,[])
         if field=='All' and not recorded and all(fields.get(f) for f in ('Main','Secondary')):
@@ -1349,20 +1365,12 @@ elif page == 'Match Comparison':
             if x is None and own: x=sum(r['values'].get(m,0) for r in own)
             values.append((m,x,y))
         st.subheader(tr('Head-to-Head Statistics'))
-        st.markdown(f'<div style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:16px"><span>Thuglife</span><span>{escape(guild)}</span></div>',unsafe_allow_html=True)
-        for m,x,y in values:
-            valid=x is not None and y is not None
-            total=x+y if valid else 0
-            left=100*x/total if total else 0; right=100*y/total if total else 0
-            lc='#ff7900' if valid and (x<y if m=='Deaths' else x>y) else '#a3a3a3'
-            rc='#ff7900' if valid and (y<x if m=='Deaths' else y>x) else '#a3a3a3'
-            fmt=lambda v: 'N/A' if v is None else f'{v:,.0f}'
-            st.markdown(f'<div style="margin-bottom:14px"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;font-size:14px;margin-bottom:6px"><span>{fmt(x)}</span><span style="text-align:center">{escape(m)}</span><span style="text-align:right">{fmt(y)}</span></div><div style="display:flex;gap:10px"><div style="flex:1;background:#292d34;height:10px;border-radius:6px;display:flex;justify-content:flex-end;overflow:hidden"><div style="width:{left}%;background:{lc}"></div></div><div style="flex:1;background:#292d34;height:10px;border-radius:6px;overflow:hidden"><div style="width:{right}%;height:100%;background:{rc}"></div></div></div></div>',unsafe_allow_html=True)
+        comparison_bars(values,'Thuglife',guild)
         comparable=[(m,x,y) for m,x,y in values if x is not None and y is not None]
-        if len(comparable)<len(values): st.info('N/A: guild statistics not recorded for this field. Enter field totals in Match Results.')
+        if len(comparable)<len(values): st.info(tr('N/A: guild statistics not recorded for this field. Enter field totals in Match Results.'))
         if len(comparable)>=3:
             st.subheader(tr('Guild Performance Radar'))
-            labels=[m for m,x,y in comparable]; scores=[[],[]]
+            labels=[tr(m) for m,x,y in comparable]; scores=[[],[]]
             for m,x,y in comparable:
                 pair=[50,50] if x+y==0 else [100*x/(x+y),100*y/(x+y)]
                 if m=='Deaths': pair=pair[::-1]
@@ -1370,10 +1378,10 @@ elif page == 'Match Comparison':
             fig=go.Figure()
             for j,(name,color) in enumerate(zip(['Thuglife',guild],['#C3AB7C','#60a5fa'])):
                 raw=[r[j+1] for r in comparable]
-                fig.add_trace(go.Scatterpolar(r=scores[j]+scores[j][:1],theta=labels+labels[:1],customdata=raw+raw[:1],fill='toself',name=name,line=dict(color=color,width=2),fillcolor='rgba(245,158,11,0.16)' if j==0 else 'rgba(59,130,246,0.16)',hovertemplate='%{theta}: %{customdata:,.0f}<br>Share: %{r:.1f}%<extra>%{fullData.name}</extra>'))
+                fig.add_trace(go.Scatterpolar(r=scores[j]+scores[j][:1],theta=labels+labels[:1],customdata=raw+raw[:1],fill='toself',name=name,line=dict(color=color,width=2),fillcolor='rgba(245,158,11,0.16)' if j==0 else 'rgba(59,130,246,0.16)',hovertemplate='%{theta}: %{customdata:,.0f}<br>'+tr('Share')+': %{r:.1f}%<extra>%{fullData.name}</extra>'))
             fig.update_layout(template='plotly_dark',paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',font=dict(color='#e2e8f0'),polar=dict(bgcolor='rgba(0,0,0,0)',gridshape='linear',radialaxis=dict(range=[0,100],tickvals=[20,40,60,80,100],gridcolor='#475569',linecolor='#475569',tickfont=dict(color='#94a3b8',size=10)),angularaxis=dict(gridcolor='#475569',linecolor='#475569',tickfont=dict(color='#e2e8f0',size=12),rotation=90,direction='clockwise')),height=550,margin=dict(l=90,r=90,t=45,b=75),legend=dict(orientation='h',x=0.5,xanchor='center',y=-0.12,yanchor='top'))
             fig.update_layout(font_family="Noto Sans Thai"); st.plotly_chart(fig,use_container_width=True)
-            st.caption('Relative share of both guilds in this match; Deaths reversed; equal zero values = 50.')
+            st.caption(tr('Relative share of both guilds in this match; Deaths reversed; equal zero values = 50.'))
         st.subheader(tr('Player Comparison'))
         def aggregate_players(records, enemy=False):
             result={}
@@ -1387,32 +1395,24 @@ elif page == 'Match Comparison':
             return result
         left_players=aggregate_players(get('player_statistics',[]))
         right_players=aggregate_players(get('opponent_player_statistics',[]),True)
-        if not right_players: st.info(f'No player statistics for {guild} in this field. Enter them in Match Results.')
+        if not right_players: st.info(tr('No player statistics for this guild in this field.')+' '+guild)
         for idx,default in enumerate(['Kill']):
-            st.markdown('### Top Comparison')
+            st.subheader(tr('Top Comparison'))
             prefix=f'pc_{e["id"]}_{field}_{idx}'
-            criterion=st.selectbox(tr('Ranking metric'),METRICS,index=METRICS.index(default),key=prefix+'_metric')
+            criterion=st.selectbox(tr('Ranking metric'),METRICS,format_func=tr,index=METRICS.index(default),key=prefix+'_metric')
             selected=[]
             for col,team,players,side in zip(st.columns(2),['Thuglife',guild],[left_players,right_players],['a','b']):
                 col.markdown('**'+escape(team)+'**')
                 ranked=sorted(players,key=lambda k:(players[k]['values'].get(criterion) is None, (1 if criterion=='Deaths' else -1)*players[k]['values'].get(criterion,0),players[k]['name']))
                 if ranked:
-                    chosen=col.selectbox('Character',ranked,format_func=lambda k,p=players:p[k]['name'],key=prefix+'_'+criterion+'_'+side)
+                    chosen=col.selectbox(tr('Character'),ranked,format_func=lambda k,p=players:p[k]['name'],key=prefix+'_'+criterion+'_'+side)
                     selected.append(players[chosen]['values'])
                 else:
-                    col.caption('N/A'); selected.append({})
-            for m in metrics:
-                x,y=(v.get(m) for v in selected)
-                valid=x is not None and y is not None
-                total=x+y if valid else 0
-                l=100*x/total if total else 0; r=100*y/total if total else 0
-                lc='#ff7900' if valid and (x<y if m=='Deaths' else x>y) else '#a3a3a3'
-                rc='#ff7900' if valid and (y<x if m=='Deaths' else y>x) else '#a3a3a3'
-                fmt=lambda v:'N/A' if v is None else f'{v:,.0f}'
-                st.markdown(f'<div style="margin-bottom:12px"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;font-size:14px"><span>{fmt(x)}</span><span style="text-align:center">{escape(m)}</span><span style="text-align:right">{fmt(y)}</span></div><div style="display:flex;gap:10px"><div style="flex:1;background:#292d34;height:9px;border-radius:6px;display:flex;justify-content:flex-end;overflow:hidden"><div style="width:{l}%;background:{lc}"></div></div><div style="flex:1;background:#292d34;height:9px;border-radius:6px;overflow:hidden"><div style="width:{r}%;height:100%;background:{rc}"></div></div></div></div>',unsafe_allow_html=True)
+                    col.caption(tr('N/A')); selected.append({})
+            comparison_bars([(m,selected[0].get(m),selected[1].get(m)) for m in metrics],'Thuglife',guild)
         if values:
             detail=pd.DataFrame(values,columns=['Metric','THUGLIFE',guild])
-            st.download_button('Export CSV',detail.to_csv(index=False).encode('utf-8-sig'),file_name=f'match_{e["id"]}_{field}.csv')
+            st.download_button(tr('Export CSV'),detail.to_csv(index=False).encode('utf-8-sig'),file_name=f'match_{e["id"]}_{field}.csv')
 elif page == 'Match Results':
     e = choose_event()
     if e:
